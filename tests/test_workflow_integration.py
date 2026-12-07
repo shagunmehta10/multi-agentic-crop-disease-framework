@@ -27,6 +27,8 @@ async def test_workflow_stops_when_disease_specific_evidence_is_missing(monkeypa
     result = await build_workflow().ainvoke({"image_path": "synthetic.png", "messages": []})
     assert result["status"] == "evidence_insufficient"
     assert "treatment_plan" not in result
+    assert result["case_report"]["status"] == "evidence_insufficient"
+    assert result["case_report"]["diagnosis"]["crop"] == "Tomato"
 
 
 @pytest.mark.asyncio
@@ -59,6 +61,8 @@ async def test_workflow_routes_to_expert_review_when_matching_evidence_exists(mo
     assert result["status"] == "awaiting_follow_up"
     assert result["treatment_plan"]["requires_expert_review"] is True
     assert result["treatment_plan"]["chemical_dosages_generated"] is False
+    assert result["case_report"]["treatment"]["requires_expert_review"] is True
+    assert result["case_report"]["evidence"]["sources"][0]["matches_predicted_crop_and_disease"] is True
 
 
 @pytest.mark.asyncio
@@ -76,6 +80,7 @@ async def test_workflow_stops_when_vision_has_no_usable_diagnosis(monkeypatch):
     result = await build_workflow().ainvoke({"image_path": "synthetic.png", "messages": []})
     assert result["status"] == "low_confidence_review"
     assert "treatment_plan" not in result
+    assert result["case_report"]["diagnosis"] is None
 
 
 @pytest.mark.asyncio
@@ -129,3 +134,4 @@ async def test_workflow_preserves_blocked_treatment_status(monkeypatch):
     result = await build_workflow().ainvoke({"image_path": "synthetic.png", "messages": []})
     assert result["status"] == "treatment_blocked"
     assert result["treatment_plan"]["status"] == "treatment_blocked"
+    assert result["case_report"]["treatment"]["status"] == "treatment_blocked"
