@@ -13,6 +13,7 @@ from crop_disease.services.progression import compare_aligned_leaf_masks
 from crop_disease import __version__
 from crop_disease.agents.vision import _model_paths
 from crop_disease.services.weather import fetch_daily_weather
+from crop_disease.services.database import get_case, list_cases, save_case
 from crop_disease.workflow import workflow
 
 app = FastAPI(
@@ -79,6 +80,21 @@ def workflow_status():
     }
 
 
+@app.get("/cases", tags=["history"])
+def diagnosis_history(limit: int = Query(default=50, ge=1, le=100)):
+    """List recent persisted diagnosis cases."""
+    return {"items": list_cases(limit)}
+
+
+@app.get("/cases/{case_id}", tags=["history"])
+def diagnosis_case(case_id: str):
+    """Return one persisted diagnosis case and its structured report."""
+    case = get_case(case_id)
+    if case is None:
+        raise HTTPException(status_code=404, detail="Diagnosis case not found.")
+    return case
+
+
 @app.post("/diagnose", tags=["diagnosis"])
 async def diagnose_leaf(
     image: UploadFile = File(...),
@@ -122,7 +138,9 @@ async def diagnose_leaf(
             "observation_date": observation_date.isoformat() if observation_date else None,
             "messages": [],
         })
-        return result
+        report = result.get("case_report", result)
+        saved = save_case(report, crop=crop_name, location=location)
+        return {**result, "case_id": saved["id"], "case_created_at": saved["created_at"]}
     finally:
         if temporary_path:
             Path(temporary_path).unlink(missing_ok=True)
