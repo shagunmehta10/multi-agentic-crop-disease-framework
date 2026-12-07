@@ -14,7 +14,7 @@ def _png(path, mode, color, size=(8, 8)):
 
 def _manifest(tmp_path, rows):
     path = tmp_path / "wheat_manifest.csv"
-    fields = ["sequence_id", "observation_date", "image_path", "mask_path", "alignment_confirmed"]
+    fields = ["sequence_id", "observation_date", "image_path", "mask_path", "alignment_confirmed", "mask_encoding"]
     with path.open("w", newline="", encoding="utf-8") as stream:
         writer = csv.DictWriter(stream, fieldnames=fields)
         writer.writeheader()
