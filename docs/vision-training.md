@@ -1,37 +1,75 @@
-# Vision model: training and evaluation
+# Reproducible MobileNetV2 training
 
 ## Baseline
 
-The first vision baseline uses ImageNet-pretrained MobileNetV2 with a frozen convolutional base and a newly trained classification head. Input size is 224 x 224 RGB. Training defaults to five epochs and batch size 16 to keep the first experiment manageable on CPU.
+The vision baseline uses ImageNet-pretrained MobileNetV2 with a frozen convolutional base and a newly trained classification head. Input size is 224 × 224 RGB. The default run is 10 epochs with batch size 32; begin with a short smoke run on CPU.
 
-## Setup
+## Environment (Windows PowerShell, Python 3.12)
 
-Install the core requirements first, then install the optional ML stack:
+Activate the existing environment and install the optional ML dependencies:
 
-```powershell
+\`\`\`powershell
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
 pip install -r requirements-ml.txt
-```
+\`\`\`
 
-Download and prepare PlantVillage:
+If creating the environment for the first time:
 
-```powershell
+\`\`\`powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+pip install -e .
+pip install -r requirements-ml.txt
+\`\`\`
+
+## Prepare PlantVillage
+
+\`\`\`powershell
 python scripts/download_plantvillage.py
-```
+\`\`\`
 
-Train:
+The downloader preserves the upstream test split and carves validation from the upstream training split using leaf grouping. The exported layout must contain \`train\`, \`validation\`, and \`test\` folders with identical class-directory names and at least one supported image per class in each split.
 
-```powershell
-python scripts/train_vision.py --epochs 5 --batch-size 16
-```
+## Train
 
-Outputs are written to `models/`:
+First run a short smoke test:
 
-- `plant_disease_mobilenetv2.keras`
-- `class_names.json`
-- `evaluation_metrics.json`
+\`\`\`powershell
+python scripts/train_vision.py --epochs 2 --batch-size 16 --seed 42
+\`\`\`
 
-Set `CROP_DISEASE_MODEL_PATH` and optionally `CROP_DISEASE_CLASS_NAMES_PATH` to load a model from another location.
+Then run the longer baseline after confirming the environment:
+
+\`\`\`powershell
+python scripts/train_vision.py --epochs 10 --batch-size 32 --seed 42 --learning-rate 0.001 --patience 3
+\`\`\`
+
+Optional arguments: \`--data\`, \`--output\`, \`--epochs\`, \`--batch-size\`, \`--seed\`, \`--learning-rate\`, and \`--patience\`.
+
+## Generated artifacts
+
+By default, outputs are written under \`models/\`:
+
+- \`plant_disease_mobilenetv2.keras\`: best validation-loss checkpoint.
+- \`class_names.json\`: exact ordered output class names for inference.
+- \`training_history.csv\`: per-epoch training and validation loss/accuracy.
+- \`evaluation_metrics.json\`: test loss/accuracy, per-class precision/recall/F1/support, confusion matrix, class order, split counts, dataset fingerprint, dataset metadata checksum, environment versions, training parameters, model checksum, class-name checksum, and training-history checksum.
+
+The dataset fingerprint hashes every supported image's content as well as its relative path and size. This is stronger than a filename-only inventory, but requires reading all image bytes before training. It is a byte-integrity fingerprint, not proof of dataset authenticity.
 
 ## Evaluation caveats
 
-PlantVillage test performance is an in-dataset benchmark, not proof of real-field accuracy. Leaves are photographed in relatively controlled conditions. A separate evaluation on PlantDoc or other field images is required before claiming field robustness. The model only predicts its known PlantVillage classes; it must not be used to infer severity or prescribe pesticide dosage.
+The test folder is evaluated after model selection using validation loss. Do not use test metrics to tune hyperparameters. PlantVillage contains controlled images and its test score does not establish field performance. Run the separate PlantDoc evaluation with an explicitly reviewed class mapping after training.
+
+The script sets Python, NumPy, and TensorFlow seeds and requests deterministic TensorFlow operations where supported. Bitwise-identical training is not guaranteed across hardware, drivers, TensorFlow builds, or operations without deterministic kernels. CI tests only the dependency-light dataset validation and hashing helpers; CI does not download PlantVillage, train a model, or claim accuracy.
+
+## Troubleshooting
+
+- TensorFlow import errors: use Python 3.12 and install \`requirements-ml.txt\` in the active environment.
+- Missing split or class folders: rerun the downloader and inspect \`data/processed/plantvillage/dataset_metadata.json\`.
+- Metadata class names disagree with directories: do not silently edit class order; rebuild the dataset export or reconcile the metadata.
+- Out-of-memory errors: lower \`--batch-size\` to 8 or 16.
+
+Set \`CROP_DISEASE_MODEL_PATH\` and optionally \`CROP_DISEASE_CLASS_NAMES_PATH\` to load a model from another location. Do not commit raw datasets, model weights, or generated evaluation artifacts.
