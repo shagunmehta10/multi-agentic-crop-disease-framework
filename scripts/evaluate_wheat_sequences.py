@@ -55,13 +55,13 @@ def render_markdown_report(report: dict) -> str:
             mean, median = str(stats["mean"]), str(stats["median"])
         else:
             range_text, mean, median = "n/a", "n/a", "n/a"
-        sequence = item["sequence_id"].replace("|", "\\\\|")
+        sequence = item["sequence_id"].replace("|", "\\|")
         lines.append(f"| {sequence} | {item['paired_comparisons']} | {mean} | {median} | {range_text} |")
     lines.extend(["", "## Exclusions", ""])
     if report["excluded_rows"]:
         lines.extend(["### Excluded manifest rows", "", "| Row | Reason |", "|---:|---|"])
         for item in report["excluded_rows"]:
-            reason = item["reason"].replace("|", "\\\\|")
+            reason = item["reason"].replace("|", "\\|")
             lines.append(f"| {item['row']} | {reason} |")
         lines.append("")
     else:
@@ -69,7 +69,7 @@ def render_markdown_report(report: dict) -> str:
     if report["excluded_sequences"]:
         lines.extend(["### Excluded sequences or pairs", "", "| Sequence | Reason |", "|---|---|"])
         for item in report["excluded_sequences"]:
-            sequence = item["sequence_id"].replace("|", "\\\\|")
+            sequence = item["sequence_id"].replace("|", "\\|")
             lines.append(f"| {sequence} | {item['reason']} |")
         lines.append("")
     else:
