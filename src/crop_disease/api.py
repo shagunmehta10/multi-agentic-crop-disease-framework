@@ -2,6 +2,8 @@
 from datetime import date
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+import io
+import warnings
 
 import httpx
 from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
@@ -29,6 +31,32 @@ class FollowUpRequest(BaseModel):
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
 ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "image/webp"}
 ALLOWED_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp"}
+MAX_IMAGE_PIXELS = 25_000_000
+FORMAT_BY_SUFFIX = {".jpg": "JPEG", ".jpeg": "JPEG", ".png": "PNG", ".webp": "WEBP"}
+
+
+def _validate_image_bytes(content: bytes, filename: str, content_type: str) -> tuple[int, int]:
+    """Validate declared and decoded format and enforce a decoded-pixel limit."""
+    suffix = Path(filename or "").suffix.lower()
+    mime = (content_type or "").lower()
+    if suffix not in ALLOWED_SUFFIXES or mime not in ALLOWED_CONTENT_TYPES:
+        raise HTTPException(status_code=415, detail="Upload a JPG, PNG, or WebP image.")
+    from PIL import Image, UnidentifiedImageError
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            with Image.open(io.BytesIO(content)) as candidate:
+                if candidate.format != FORMAT_BY_SUFFIX[suffix]:
+                    raise HTTPException(status_code=415, detail="File extension does not match the actual image format.")
+                if candidate.width * candidate.height > MAX_IMAGE_PIXELS:
+                    raise HTTPException(status_code=413, detail="Image dimensions exceed the 25-megapixel safety limit.")
+                dimensions = (candidate.width, candidate.height)
+                candidate.verify()
+                return dimensions
+    except HTTPException:
+        raise
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
+        raise HTTPException(status_code=400, detail="The uploaded file is not a valid safe image.") from exc
 
 
 @app.get("/health", tags=["system"])
@@ -66,29 +94,17 @@ async def diagnose_leaf(
     if longitude is not None and not -180 <= longitude <= 180:
         raise HTTPException(status_code=422, detail="longitude must be between -180 and 180.")
 
-    content_type = (image.content_type or "").lower()
-    suffix = Path(image.filename or "").suffix.lower()
-    if content_type not in ALLOWED_CONTENT_TYPES or suffix not in ALLOWED_SUFFIXES:
-        raise HTTPException(status_code=415, detail="Upload a JPG, PNG, or WebP image.")
-
     content = await image.read(MAX_IMAGE_BYTES + 1)
     if not content:
         raise HTTPException(status_code=400, detail="The uploaded image is empty.")
     if len(content) > MAX_IMAGE_BYTES:
         raise HTTPException(status_code=413, detail="Image must be 10 MB or smaller.")
 
+    suffix = Path(image.filename or "").suffix.lower()
+    _validate_image_bytes(content, image.filename or "", image.content_type or "")
+
     temporary_path: str | None = None
     try:
-        # Verify actual image bytes instead of trusting the filename or MIME type.
-        from PIL import Image, UnidentifiedImageError
-        import io
-
-        try:
-            with Image.open(io.BytesIO(content)) as candidate:
-                candidate.verify()
-        except (UnidentifiedImageError, OSError) as exc:
-            raise HTTPException(status_code=400, detail="The uploaded file is not a valid image.") from exc
-
         with NamedTemporaryFile(prefix="crop-leaf-", suffix=suffix, delete=False) as temp:
             temp.write(content)
             temporary_path = temp.name
@@ -131,6 +147,7 @@ async def compare_follow_up_masks(
                 raise HTTPException(status_code=400, detail="All four image and mask uploads must be non-empty.")
             if len(data) > MAX_IMAGE_BYTES:
                 raise HTTPException(status_code=413, detail="Each image or mask must be 10 MB or smaller.")
+            _validate_image_bytes(data, upload.filename or "", upload.content_type or "")
             contents.append(data)
         try:
             return compare_aligned_leaf_masks(
