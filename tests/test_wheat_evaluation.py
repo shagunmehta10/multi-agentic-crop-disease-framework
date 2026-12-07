@@ -172,3 +172,31 @@ def test_eth_mask_rejects_intensities_far_from_expected_class_levels(tmp_path):
         assert "far_from_expected_class_levels" in str(exc)
     else:
         raise AssertionError("Expected ambiguous class intensity to be rejected")
+
+
+def test_report_contains_reproducibility_and_descriptive_sequence_summary(tmp_path):
+    rows = [
+        _observation(tmp_path, "summary-base", 1, foreground=8),
+        _observation(tmp_path, "summary-follow", 4, foreground=16),
+        _observation(tmp_path, "summary-last", 8, foreground=24),
+    ]
+    result = evaluate_wheat_manifest(_manifest(tmp_path, rows))
+    assert len(result["reproducibility"]["manifest_sha256"]) == 64
+    assert result["reproducibility"]["report_schema_version"] == "1.0"
+    summary = result["summary"]
+    assert summary["all_pairs"]["change_percentage_points"]["count"] == 2
+    assert summary["all_pairs"]["change_percentage_points"]["mean"] == 12.5
+    assert summary["per_sequence"][0]["sequence_id"] == "wheat-01"
+    assert summary["per_sequence"][0]["paired_comparisons"] == 2
+    assert result["comparisons"][0]["days_between_observations"] == 3
+    assert "not independent samples" in summary["aggregation_note"]
+
+
+def test_empty_evaluation_has_null_descriptive_statistics(tmp_path):
+    row = _observation(tmp_path, "only-one", 1)
+    result = evaluate_wheat_manifest(_manifest(tmp_path, [row]))
+    stats = result["summary"]["all_pairs"]["change_percentage_points"]
+    assert stats == {
+        "count": 0, "mean": None, "median": None,
+        "sample_std_dev": None, "min": None, "max": None,
+    }
