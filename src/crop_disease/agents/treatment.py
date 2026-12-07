@@ -1,5 +1,6 @@
 """Treatment agent: conservative source-grounded expert-review gate."""
 from crop_disease.state import CropWorkflowState
+from crop_disease.services.retrieval import validate_document
 
 
 def treatment_agent(state: CropWorkflowState) -> CropWorkflowState:
@@ -17,7 +18,7 @@ def treatment_agent(state: CropWorkflowState) -> CropWorkflowState:
         and str(item.get("disease", "")).casefold() == disease
         and item.get("url")
         and item.get("publisher")
-        and item.get("id")
+        and validate_document(item)
     ]
     if not diagnosis:
         reason = "No vision prediction is available."
