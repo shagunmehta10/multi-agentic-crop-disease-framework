@@ -28,10 +28,22 @@ The generated manifest defaults `alignment_confirmed=false`. After verifying the
 
 The builder declares `mask_encoding=eth_sympathique_6class_scaled_0_255`. Upstream `Processors/MaskAligner.py` combines symptom segmentation classes with detection-point classes, then scales integer class values by `255/6`. In the evaluator, values within 3 grayscale values of the expected seven class levels (0-6) are mapped to the nearest class; classes 1-4 are counted as segmentation foreground, while classes 5-6 (rust pustule/pycnidia point detections in the upstream code) are excluded from area. This decoding convention must be visually checked against representative masks and the upstream model class mapping before interpreting measurements. Interpolated pixels are assigned to the nearest class level.
 
-Then run:
+## Generate visual inspection evidence
+
+Before interpreting mask measurements, generate a deterministic contact-sheet gallery for a bounded sample of the manifest. Each PNG contains the original leaf image, a six-class color map, and a blended overlay. The JSON index records source paths, sequence/date, dimensions, and the curator-supplied alignment flag.
 
 ```powershell
-python scripts/evaluate_wheat_sequences.py --manifest data/wheat/manifest.csv --output reports/wheat_sequence_evaluation.json
+python scripts/visualize_eth_wheat_masks.py --manifest "D:\datasets\eth-wheat\manifest.csv" --output-dir reports/eth_wheat_visual_inspection --max-pairs 24
+```
+
+Open the PNG files and manually check that the mask follows the correct leaf and symptom regions. The class colors are arbitrary identifiers, not biological labels. Compare the rendered class IDs against the upstream class definitions and retain reviewer notes separately. A gallery generated successfully is not evidence that registration is correct.
+
+## Run paired measurements
+
+Only after reviewing the audit, confirming the source mask semantics, and verifying alignment provenance, run:
+
+```powershell
+python scripts/evaluate_wheat_sequences.py --manifest "D:\datasets\eth-wheat\manifest.csv" --output reports/wheat_sequence_evaluation.json
 ```
 
 ## Important interpretation boundaries
