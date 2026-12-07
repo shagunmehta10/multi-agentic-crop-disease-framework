@@ -28,6 +28,18 @@ def test_treatment_blocks_general_guidance_only():
     assert result["treatment_plan"]["draft"] is None
 
 
+def test_treatment_blocks_mismatched_crop_or_disease_even_if_flag_is_set():
+    result = treatment_agent({
+        "diagnosis": {"crop": "Tomato", "disease": "Early blight"},
+        "evidence_status": "disease_specific_evidence_available",
+        "retrieved_evidence": [{
+            "id": "ICAR-123", "scope": "crop_disease", "crop": "Potato",
+            "disease": "Late blight", "publisher": "ICAR", "url": "https://example.org/icar",
+        }],
+    })
+    assert result["status"] == "treatment_blocked"
+
+
 def test_specific_sources_still_require_expert_review():
     result = treatment_agent({
         "diagnosis": {"crop": "Tomato", "disease": "Early blight"},
