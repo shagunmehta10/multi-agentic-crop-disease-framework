@@ -107,5 +107,38 @@
     "retrieved_on": "2026-12-07",
     "review_status": "abstract_checked_full_text_not_yet_reviewed",
     "treatment_authorization": false
+  },
+  {
+    "id": "ICAR-CAFRI-STRAWBERRY-LEAF-SCORCH-2022",
+    "title": "Strawberry Production Technology (Technical Bulletin CAFRI/2022/02)",
+    "crop": "Strawberry",
+    "disease": "Leaf scorch",
+    "scope": "crop_disease",
+    "content": "Full text reviewed: Yadav and Arunachalam (2022), Strawberry Production Technology, Technical Bulletin CAFRI/2022/02, ICAR-Central Agroforestry Research Institute, Jhansi, India, page 32. The bulletin identifies Diplocarpon earlianum as the cause of strawberry leaf scorch. It describes round-to-angular purplish to brownish blotches on leaves and notes that poorly drained soils, prolonged leaf wetness during frequent rains, and poor canopy air circulation increase disease incidence. Its stated control measures include pre-plant bed soil solarization, healthy disease-free planting material, well-drained soils, and use of recommended fungicides. The bulletin does not name a leaf-scorch fungicide product, rate, or spray schedule in this section. This record authorizes only the non-chemical cultural guidance listed separately; it does not authorize a chemical prescription.",
+    "tags": [
+      "strawberry",
+      "leaf scorch",
+      "Diplocarpon earlianum",
+      "ICAR",
+      "CAFRI",
+      "India",
+      "soil solarization",
+      "leaf wetness",
+      "canopy air circulation"
+    ],
+    "publisher": "ICAR-Central Agroforestry Research Institute (CAFRI), Jhansi, India",
+    "url": "https://cafri.res.in/wp-content/uploads/Strawberry%20Cultivation.pdf",
+    "source_type": "official_technical_bulletin",
+    "region": "India",
+    "retrieved_on": "2026-12-07",
+    "review_status": "reviewed_full_text",
+    "treatment_authorization": true,
+    "treatment_authorization_scope": "cultural_guidance_only",
+    "cultural_guidance": [
+      "Use healthy, disease-free strawberry planting material.",
+      "Keep strawberry beds well drained; avoid waterlogged soil.",
+      "Before planting, consider soil solarization of the bed as described in the ICAR-CAFRI bulletin.",
+      "Improve air circulation through the strawberry canopy and avoid prolonged leaf wetness where practical."
+    ]
   }
 ]
