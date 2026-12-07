@@ -26,6 +26,8 @@ The manifest must be stored inside the common dataset root so all image and mask
 
 The generated manifest defaults `alignment_confirmed=false`. After verifying the aligned-mask directory against the dataset README, upstream processing outputs, and transformation provenance, rerun with `--confirm-aligned-mask-provenance`. This is an explicit operator attestation, not an automated alignment-quality test.
 
+The builder declares `mask_encoding=eth_sympathique_6class_scaled_0_255`. Upstream `Processors/MaskAligner.py` combines symptom segmentation classes with detection-point classes, then scales integer class values by `255/6`. In the evaluator, values are mapped to the nearest of seven class levels (0-6); classes 1-4 are counted as segmentation foreground, while classes 5-6 (rust pustule/pycnidia point detections in the upstream code) are excluded from area. This decoding convention must be visually checked against representative masks and the upstream model class mapping before interpreting measurements. Interpolated pixels are assigned to the nearest class level.
+
 Then run:
 
 ```powershell
@@ -36,7 +38,7 @@ python scripts/evaluate_wheat_sequences.py --manifest data/wheat/manifest.csv --
 
 - Sequence grouping by filename is a documented upstream convention, but must be reconciled with the dataset metadata.
 - Exact filename matching does not prove that a mask belongs to the same processing version or is a symptom mask rather than another mask type.
-- Confirm that mask values and classes match the binary symptom-mask assumptions in this project's evaluator before use. The upstream toolkit may store categorical/multi-class masks; do not convert them to foreground/background without defining and documenting the symptom classes being counted.
+- The ETH evaluator explicitly decodes the upstream six-class intensity representation. This is a project-defined grouping of classes 1-4 as segmentation foreground; it is not a validated severity score. Review class mapping and sample masks before use.
 - Registration provenance and transformation quality should be audited before treating masks as aligned.
 - This workflow reports pixel-mask area measurements. It does not validate a disease-severity scale, prove biological progression, or estimate treatment efficacy.
 - The first real-data run must report actual included/excluded counts and a manually reviewed sample. Until then, real wheat validation remains pending.
