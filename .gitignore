@@ -232,3 +232,8 @@ __marimo__/
 # Keep reproducible PlantVillage evaluation evidence
 !/models/class_names.json
 !/models/evaluation_metrics.json
+
+# Local application database
+/data/*.db
+/data/*.sqlite
+/data/*.sqlite3
