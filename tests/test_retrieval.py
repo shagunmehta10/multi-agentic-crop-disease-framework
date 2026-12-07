@@ -56,3 +56,19 @@ def test_top_k_must_be_positive():
         assert "top_k" in str(exc)
     else:
         raise AssertionError("Expected ValueError")
+
+
+def test_current_curated_icar_records_are_not_authorized_for_treatment():
+    from crop_disease.agents.treatment import treatment_agent
+
+    documents = load_documents()
+    disease_sources = [item for item in documents if item.get("scope") == "crop_disease"]
+    assert disease_sources
+    assert all(item.get("treatment_authorization") is False for item in disease_sources)
+    for source in disease_sources:
+        result = treatment_agent({
+            "diagnosis": {"crop": source["crop"], "disease": source["disease"]},
+            "evidence_status": "disease_specific_evidence_available",
+            "retrieved_evidence": [source],
+        })
+        assert result["status"] == "treatment_blocked"
