@@ -7,7 +7,7 @@ import warnings
 
 import httpx
 from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from crop_disease.agents.monitoring import monitoring_agent
@@ -16,7 +16,7 @@ from crop_disease.services.image_quality import analyze_leaf_image
 from crop_disease import __version__
 from crop_disease.agents.vision import _model_paths, _onnx_model_path
 from crop_disease.services.weather import fetch_daily_weather
-from crop_disease.services.database import get_case, list_cases, save_case
+from crop_disease.services.database import get_case, list_cases, save_case, save_case_observation, list_case_observations, get_observation_image
 from crop_disease.workflow import workflow
 
 app = FastAPI(
@@ -113,6 +113,7 @@ async def diagnose_leaf(
     location_accuracy_m: float | None = Form(default=None),
     observed_at: str | None = Form(default=None),
     timezone_name: str | None = Form(default=None, alias="timezone"),
+    retain_images: bool = Form(default=False),
 ):
     """Run a leaf image through the workflow; no advice is generated without evidence."""
     if (latitude is None) != (longitude is None):
@@ -169,10 +170,82 @@ async def diagnose_leaf(
         report = result.get("case_report", result)
         predicted_crop = (result.get("diagnosis") or {}).get("crop")
         saved = save_case(report, crop=crop_name or predicted_crop, location=location or (f"{latitude:.5f}, {longitude:.5f}" if latitude is not None and longitude is not None else None))
-        return {**result, "case_id": saved["id"], "case_created_at": saved["created_at"]}
+        baseline = None
+        if retain_images:
+            baseline = save_case_observation(
+                saved["id"], image_bytes=content, image_quality=image_quality,
+                observation_type="baseline", observed_at=captured_at,
+                timezone_name=timezone_name, latitude=latitude, longitude=longitude,
+            )
+        return {**result, "case_id": saved["id"], "case_created_at": saved["created_at"],
+                "image_retention_enabled": bool(retain_images),
+                "baseline_observation_id": baseline["id"] if baseline else None}
     finally:
         if temporary_path:
             Path(temporary_path).unlink(missing_ok=True)
+        await image.close()
+
+
+
+@app.get("/cases/{case_id}/observations", tags=["monitoring"])
+def case_observations(case_id: str):
+    if get_case(case_id) is None:
+        raise HTTPException(status_code=404, detail="Diagnosis case not found.")
+    return {"items": list_case_observations(case_id)}
+
+
+@app.post("/cases/{case_id}/follow-up", tags=["monitoring"])
+async def upload_case_follow_up(
+    case_id: str,
+    image: UploadFile = File(...),
+    observed_at: str | None = Form(default=None),
+    timezone_name: str | None = Form(default=None, alias="timezone"),
+    latitude: float | None = Form(default=None),
+    longitude: float | None = Form(default=None),
+    retain_images: bool = Form(default=False),
+):
+    if get_case(case_id) is None:
+        raise HTTPException(status_code=404, detail="Diagnosis case not found.")
+    if not retain_images:
+        raise HTTPException(status_code=400, detail="Image retention consent is required.")
+    observations = list_case_observations(case_id)
+    baseline = next((item for item in observations if item["observation_type"] == "baseline"), None)
+    if baseline is None:
+        raise HTTPException(status_code=409, detail="No retained baseline image exists for this case.")
+    if (latitude is None) != (longitude is None):
+        raise HTTPException(status_code=422, detail="Provide both latitude and longitude together.")
+    captured_at = datetime.now(dt_timezone.utc)
+    if observed_at:
+        try:
+            captured_at = datetime.fromisoformat(observed_at.replace("Z", "+00:00"))
+            if captured_at.tzinfo is None:
+                raise ValueError("timezone offset required")
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="observed_at must include a timezone offset.") from exc
+    content = await image.read(MAX_IMAGE_BYTES + 1)
+    try:
+        if not content:
+            raise HTTPException(status_code=400, detail="The uploaded image is empty.")
+        if len(content) > MAX_IMAGE_BYTES:
+            raise HTTPException(status_code=413, detail="Image must be 10 MB or smaller.")
+        _validate_image_bytes(content, image.filename or "", image.content_type or "")
+        quality = analyze_leaf_image(content)
+        baseline_data = get_observation_image(case_id, baseline["id"])
+        if baseline_data is None:
+            raise HTTPException(status_code=409, detail="The retained baseline image is unavailable.")
+        observation = save_case_observation(
+            case_id, image_bytes=content, image_quality=quality,
+            observation_type="follow_up", observed_at=captured_at,
+            timezone_name=timezone_name, latitude=latitude, longitude=longitude,
+        )
+        return {
+            "observation": observation,
+            "comparison": {"status": "stored_pending_visual_review",
+                           "baseline_observation_id": baseline["id"],
+                           "follow_up_observation_id": observation["id"]},
+            "interpretation": "Both dated images are saved. Automated visual comparison is not yet validated and this result does not establish disease progression or severity.",
+        }
+    finally:
         await image.close()
 
 

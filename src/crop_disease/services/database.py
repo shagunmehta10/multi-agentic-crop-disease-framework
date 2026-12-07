@@ -23,7 +23,6 @@ def _connect():
         import psycopg
         from psycopg.rows import dict_row
         return psycopg.connect(url, row_factory=dict_row)
-
     path = Path(os.getenv("CROP_DISEASE_DB_PATH", str(DEFAULT_DB_PATH)))
     path.parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(path, timeout=10)
@@ -59,6 +58,35 @@ def init_database() -> None:
             "CREATE INDEX IF NOT EXISTS idx_diagnosis_cases_created_at "
             "ON diagnosis_cases(created_at DESC)"
         )
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS case_observations (
+                id TEXT PRIMARY KEY,
+                case_id TEXT NOT NULL REFERENCES diagnosis_cases(id) ON DELETE CASCADE,
+                observation_type TEXT NOT NULL,
+                observed_at TIMESTAMPTZ NOT NULL,
+                timezone_name TEXT,
+                latitude DOUBLE PRECISION,
+                longitude DOUBLE PRECISION,
+                image_quality JSONB NOT NULL,
+                image_bytes BYTEA NOT NULL
+            )
+        """ if postgres else """
+            CREATE TABLE IF NOT EXISTS case_observations (
+                id TEXT PRIMARY KEY,
+                case_id TEXT NOT NULL REFERENCES diagnosis_cases(id) ON DELETE CASCADE,
+                observation_type TEXT NOT NULL,
+                observed_at TEXT NOT NULL,
+                timezone_name TEXT,
+                latitude REAL,
+                longitude REAL,
+                image_quality TEXT NOT NULL,
+                image_bytes BLOB NOT NULL
+            )
+        """)
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_case_observations_case "
+            "ON case_observations(case_id, observed_at)"
+        )
 
 
 def save_case(report: dict[str, Any], *, crop: str | None = None,
@@ -81,11 +109,7 @@ def save_case(report: dict[str, Any], *, crop: str | None = None,
         case["id"], created if postgres else case["created_at"], case["crop"],
         case["disease"], case["location"], case["status"],
     )
-    if postgres:
-        from psycopg.types.json import Jsonb
-        report_value = Jsonb(report)
-    else:
-        report_value = json.dumps(report, ensure_ascii=False)
+    report_value = __import__("psycopg.types.json", fromlist=["Jsonb"]).Jsonb(report) if postgres else json.dumps(report, ensure_ascii=False)
     with _connect() as connection:
         connection.execute(
             f"""INSERT INTO diagnosis_cases
@@ -95,6 +119,76 @@ def save_case(report: dict[str, Any], *, crop: str | None = None,
             (*values, report_value),
         )
     return case
+
+
+def save_case_observation(
+    case_id: str, *, image_bytes: bytes, image_quality: dict[str, Any],
+    observation_type: str, observed_at: datetime, timezone_name: str | None = None,
+    latitude: float | None = None, longitude: float | None = None,
+) -> dict[str, Any]:
+    if observation_type not in {"baseline", "follow_up"}:
+        raise ValueError("Unsupported observation type.")
+    init_database()
+    postgres = _database_url() is not None
+    placeholder = "%s" if postgres else "?"
+    observation_id = str(uuid.uuid4())
+    quality_value = __import__("psycopg.types.json", fromlist=["Jsonb"]).Jsonb(image_quality) if postgres else json.dumps(image_quality)
+    timestamp = observed_at if postgres else observed_at.isoformat()
+    with _connect() as connection:
+        exists = connection.execute(
+            f"SELECT id FROM diagnosis_cases WHERE id = {placeholder}", (case_id,)
+        ).fetchone()
+        if exists is None:
+            raise LookupError("Diagnosis case not found.")
+        connection.execute(
+            f"""INSERT INTO case_observations
+                (id, case_id, observation_type, observed_at, timezone_name,
+                 latitude, longitude, image_quality, image_bytes)
+                VALUES ({placeholder}, {placeholder}, {placeholder}, {placeholder},
+                        {placeholder}, {placeholder}, {placeholder}, {placeholder}, {placeholder})""",
+            (observation_id, case_id, observation_type, timestamp, timezone_name,
+             latitude, longitude, quality_value, image_bytes),
+        )
+    return {
+        "id": observation_id, "case_id": case_id, "observation_type": observation_type,
+        "observed_at": observed_at.isoformat(), "timezone": timezone_name,
+        "latitude": latitude, "longitude": longitude, "image_quality": image_quality,
+    }
+
+
+def list_case_observations(case_id: str) -> list[dict[str, Any]]:
+    init_database()
+    placeholder = "%s" if _database_url() else "?"
+    with _connect() as connection:
+        rows = connection.execute(
+            f"""SELECT id, case_id, observation_type, observed_at, timezone_name,
+                       latitude, longitude, image_quality
+                FROM case_observations WHERE case_id = {placeholder}
+                ORDER BY observed_at ASC""",
+            (case_id,),
+        ).fetchall()
+    result = [dict(row) for row in rows]
+    for row in result:
+        if isinstance(row.get("observed_at"), datetime):
+            row["observed_at"] = row["observed_at"].isoformat()
+        quality = row.get("image_quality")
+        if isinstance(quality, str):
+            row["image_quality"] = json.loads(quality)
+    return result
+
+
+def get_observation_image(case_id: str, observation_id: str) -> tuple[bytes, str] | None:
+    init_database()
+    placeholder = "%s" if _database_url() else "?"
+    with _connect() as connection:
+        row = connection.execute(
+            f"""SELECT image_bytes, observation_type FROM case_observations
+                WHERE case_id = {placeholder} AND id = {placeholder}""",
+            (case_id, observation_id),
+        ).fetchone()
+    if row is None:
+        return None
+    return bytes(row["image_bytes"]), str(row["observation_type"])
 
 
 def list_cases(limit: int = 50) -> list[dict[str, Any]]:
@@ -127,4 +221,5 @@ def get_case(case_id: str) -> dict[str, Any] | None:
     result["report"] = report if isinstance(report, dict) else json.loads(report)
     if isinstance(result.get("created_at"), datetime):
         result["created_at"] = result["created_at"].isoformat()
+    result["observations"] = list_case_observations(case_id)
     return result
