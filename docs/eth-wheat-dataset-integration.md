@@ -54,3 +54,24 @@ python scripts/evaluate_wheat_sequences.py --manifest "D:\datasets\eth-wheat\man
 - Registration provenance and transformation quality should be audited before treating masks as aligned.
 - This workflow reports pixel-mask area measurements. It does not validate a disease-severity scale, prove biological progression, or estimate treatment efficacy.
 - The first real-data run must report actual included/excluded counts and a manually reviewed sample. Until then, real wheat validation remains pending.
+
+
+## Create a dataset provenance and checksum inventory
+
+After building the candidate manifest and before running the paired evaluator, create a SHA-256 inventory of the manifest and every unique image/mask file it references:
+
+```powershell
+python scripts/eth_wheat_provenance.py create --manifest "D:\datasets\eth-wheat\manifest.csv" --output "reports/eth_wheat_provenance.json" --dataset-version "REPLACE_WITH_RELEASE_VERSION"
+```
+
+The inventory records each relative file path, byte size, SHA-256 digest, manifest digest, dataset metadata declarations, and invalid references. Files are hashed in chunks; source files are not modified. The inventory stores the dataset root so it can be saved under `reports/` and still verify the original manifest-relative files.
+
+Recheck the inventory later, for example after copying the dataset to a different drive only if you deliberately regenerate the inventory for that location:
+
+```powershell
+python scripts/eth_wheat_provenance.py verify --inventory "reports/eth_wheat_provenance.json"
+```
+
+A successful verification means the referenced files match the hashes recorded in that inventory. It does not prove that the inventory itself is authentic, that the dataset came from ETH Zurich, or that the image/mask pairing and biological labels are scientifically correct. The dataset version and licence are operator-supplied declarations and must be checked against the official release metadata. The default licence string is a reminder to verify the downloaded release, not legal confirmation.
+
+Keep the inventory private if its absolute dataset root reveals personal or institution-specific paths. Before sharing, review the JSON and consider generating a redacted copy that preserves relative paths and checksums without exposing local machine paths. Do not modify the original verification inventory after it is generated.
