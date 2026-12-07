@@ -7,6 +7,7 @@ import warnings
 
 import httpx
 from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -338,3 +339,8 @@ def web_dashboard():
     if not index_file.is_file():
         raise HTTPException(status_code=404, detail="Web dashboard files are not installed.")
     return FileResponse(index_file)
+
+
+# Serve static frontend files at the root paths used by Vercel as well.
+if WEB_DIR.is_dir():
+    app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web-root")
