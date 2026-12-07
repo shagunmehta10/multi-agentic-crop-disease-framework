@@ -74,7 +74,7 @@ async def diagnose_leaf(
             temp.write(content)
             temporary_path = temp.name
 
-        result = workflow.invoke({
+        result = await workflow.ainvoke({
             "image_path": temporary_path,
             "crop_name": crop_name,
             "growth_stage": growth_stage,
