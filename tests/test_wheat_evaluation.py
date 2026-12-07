@@ -240,4 +240,4 @@ def test_markdown_report_contains_accounting_summary_and_limitations(tmp_path):
     assert "Manifest SHA-256" in markdown
     assert "Adjacent paired comparisons" in markdown
     assert "Per-sequence results" in markdown
-    assert "not a validated disease-severity score" in markdown
+    assert "not validated disease severity" in markdown
