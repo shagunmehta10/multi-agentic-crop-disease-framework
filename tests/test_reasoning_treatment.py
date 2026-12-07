@@ -1,0 +1,42 @@
+import pytest
+
+from crop_disease.agents.reasoning import reasoning_agent
+from crop_disease.agents.treatment import treatment_agent
+
+
+@pytest.mark.asyncio
+async def test_reasoning_does_not_treat_general_ipm_as_disease_specific(monkeypatch):
+    monkeypatch.setattr(
+        "crop_disease.agents.reasoning.retrieve_evidence",
+        lambda crop, disease: [{
+            "id": "FAO-IPM", "scope": "general", "publisher": "FAO",
+            "url": "https://example.org/ipm",
+        }],
+    )
+    result = await reasoning_agent({"diagnosis": {"crop": "Tomato", "disease": "Early blight"}})
+    assert result["status"] == "evidence_insufficient"
+    assert result["evidence_status"] == "disease_specific_evidence_missing"
+
+
+def test_treatment_blocks_general_guidance_only():
+    result = treatment_agent({
+        "diagnosis": {"crop": "Tomato", "disease": "Early blight"},
+        "evidence_status": "disease_specific_evidence_missing",
+        "retrieved_evidence": [{"id": "FAO-IPM", "scope": "general", "url": "https://example.org"}],
+    })
+    assert result["status"] == "treatment_blocked"
+    assert result["treatment_plan"]["draft"] is None
+
+
+def test_specific_sources_still_require_expert_review():
+    result = treatment_agent({
+        "diagnosis": {"crop": "Tomato", "disease": "Early blight"},
+        "evidence_status": "disease_specific_evidence_available",
+        "retrieved_evidence": [{
+            "id": "ICAR-123", "scope": "crop_disease", "crop": "Tomato",
+            "disease": "Early blight", "publisher": "ICAR", "url": "https://example.org/icar",
+        }],
+    })
+    assert result["status"] == "treatment_requires_review"
+    assert result["treatment_plan"]["requires_expert_review"] is True
+    assert result["treatment_plan"]["chemical_dosages_generated"] is False
