@@ -9,7 +9,11 @@ from crop_disease.services.retrieval import validate_document
 REPORT_SCHEMA_VERSION = "1.0"
 
 
-def _safe_source_record(item: dict[str, Any]) -> dict[str, Any] | None:
+def _safe_source_record(
+    item: dict[str, Any],
+    predicted_crop: str | None,
+    predicted_disease: str | None,
+) -> dict[str, Any] | None:
     """Expose citation metadata only; never copy arbitrary retrieved source text."""
     if not validate_document(item):
         return None
@@ -33,7 +37,10 @@ def _safe_source_record(item: dict[str, Any]) -> dict[str, Any] | None:
         record["retrieval_score"] = float(score)
     if item.get("scope") == "crop_disease":
         record["matches_predicted_crop_and_disease"] = bool(
-            item.get("crop") and item.get("disease")
+            predicted_crop
+            and predicted_disease
+            and str(item.get("crop", "")).casefold() == predicted_crop.casefold()
+            and str(item.get("disease", "")).casefold() == predicted_disease.casefold()
         )
         record["treatment_authorized_by_record"] = item.get("treatment_authorization") is True
         record["review_status"] = item.get("review_status", "not_specified")
@@ -57,12 +64,14 @@ def build_case_report(state: dict[str, Any]) -> dict[str, Any]:
             "Research model prediction only; not a confirmed diagnosis."
         )
 
+    predicted_crop = diagnosis.get("crop") if isinstance(diagnosis, dict) else None
+    predicted_disease = diagnosis.get("disease") if isinstance(diagnosis, dict) else None
     source_records: list[dict[str, Any]] = []
     seen_ids: set[str] = set()
     for item in state.get("retrieved_evidence") or []:
         if not isinstance(item, dict):
             continue
-        safe = _safe_source_record(item)
+        safe = _safe_source_record(item, predicted_crop, predicted_disease)
         if safe is None or safe["id"] in seen_ids:
             continue
         seen_ids.add(safe["id"])
