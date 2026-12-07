@@ -1,5 +1,5 @@
 """FastAPI entry point for the crop-disease research prototype."""
-from datetime import date
+from datetime import date, datetime, timezone as dt_timezone
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 import io
@@ -108,6 +108,10 @@ async def diagnose_leaf(
     observation_date: date | None = Form(default=None),
     latitude: float | None = Form(default=None),
     longitude: float | None = Form(default=None),
+    altitude: float | None = Form(default=None),
+    location_accuracy_m: float | None = Form(default=None),
+    observed_at: str | None = Form(default=None),
+    timezone_name: str | None = Form(default=None, alias="timezone"),
 ):
     """Run a leaf image through the workflow; no advice is generated without evidence."""
     if (latitude is None) != (longitude is None):
@@ -116,6 +120,19 @@ async def diagnose_leaf(
         raise HTTPException(status_code=422, detail="latitude must be between -90 and 90.")
     if longitude is not None and not -180 <= longitude <= 180:
         raise HTTPException(status_code=422, detail="longitude must be between -180 and 180.")
+    if altitude is not None and not -12000 <= altitude <= 100000:
+        raise HTTPException(status_code=422, detail="altitude is outside the supported range.")
+    if location_accuracy_m is not None and not 0 <= location_accuracy_m <= 100000:
+        raise HTTPException(status_code=422, detail="location accuracy must be non-negative.")
+    captured_at = datetime.now(dt_timezone.utc)
+    if observed_at:
+        try:
+            captured_at = datetime.fromisoformat(observed_at.replace("Z", "+00:00"))
+            if captured_at.tzinfo is None:
+                raise ValueError("timezone offset required")
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="observed_at must be an ISO-8601 timestamp with timezone offset.") from exc
+    effective_date = observation_date or captured_at.date()
 
     content = await image.read(MAX_IMAGE_BYTES + 1)
     if not content:
@@ -139,11 +156,16 @@ async def diagnose_leaf(
             "location": location,
             "latitude": latitude,
             "longitude": longitude,
-            "observation_date": observation_date.isoformat() if observation_date else None,
+            "observation_date": effective_date.isoformat(),
+            "observed_at": captured_at.isoformat(),
+            "timezone": timezone_name,
+            "altitude": altitude,
+            "location_accuracy_m": location_accuracy_m,
             "messages": [],
         })
         report = result.get("case_report", result)
-        saved = save_case(report, crop=crop_name, location=location)
+        predicted_crop = (result.get("diagnosis") or {}).get("crop")
+        saved = save_case(report, crop=crop_name or predicted_crop, location=location or (f"{latitude:.5f}, {longitude:.5f}" if latitude is not None and longitude is not None else None))
         return {**result, "case_id": saved["id"], "case_created_at": saved["created_at"]}
     finally:
         if temporary_path:
