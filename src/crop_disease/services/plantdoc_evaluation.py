@@ -103,6 +103,9 @@ def load_coco_records(root: str | Path) -> tuple[list[dict], dict[int, str], dic
 
 
 def _resolve_image(root: Path, file_name: str) -> Path | None:
+    relative = Path(file_name)
+    if relative.is_absolute() or ".." in relative.parts:
+        return None
     direct = _safe_file(root, file_name)
     if direct:
         return direct
