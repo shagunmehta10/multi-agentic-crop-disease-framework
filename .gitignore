@@ -228,3 +228,7 @@ __marimo__/
 /models/*.keras
 /models/*.h5
 /models/evaluation_metrics.json
+
+# Keep reproducible PlantVillage evaluation evidence
+!/models/class_names.json
+!/models/evaluation_metrics.json
