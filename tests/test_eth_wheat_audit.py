@@ -59,3 +59,13 @@ def test_audit_rejects_non_eth_encoding(tmp_path):
     row["mask_encoding"] = "binary_0_255"
     report = audit_eth_manifest(_manifest(tmp_path, [row]))
     assert report["excluded_rows"][0]["reason"] == "unexpected_mask_encoding:binary_0_255"
+
+
+def test_audit_reports_unconfirmed_alignment_and_off_level_intensity(tmp_path):
+    row = _write_pair(tmp_path, "first", 1, intensities=[0] * 15 + [100])
+    row["alignment_confirmed"] = "false"
+    report = audit_eth_manifest(_manifest(tmp_path, [row]))
+    assert report["metadata"]["alignment_unconfirmed_rows"] == 1
+    assert report["metadata"]["alignment_confirmed_rows"] == 0
+    assert report["metadata"]["mask_pixels_not_within_3_intensity_levels_of_expected_class_value"] == 1
+    assert report["status"] == "audit_completed"
