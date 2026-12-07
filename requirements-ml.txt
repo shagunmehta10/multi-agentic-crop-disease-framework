@@ -4,3 +4,5 @@ tensorflow>=2.18,<2.22
 datasets>=3.6,<4
 huggingface_hub>=0.27,<2
 scikit-learn>=1.5,<2
+
+matplotlib>=3.8,<4
