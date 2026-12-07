@@ -184,3 +184,43 @@ def test_dashboard_assets_are_served():
     assert "background" in css.text
     assert js.status_code == 200
     assert '"/diagnose"' in js.text or "'/diagnose'" in js.text
+
+
+def test_diagnose_captures_timestamp_and_gps_metadata(monkeypatch, tmp_path):
+    monkeypatch.setenv("CROP_DISEASE_MODEL_PATH", str(tmp_path / "missing.keras"))
+    monkeypatch.setenv("CROP_DISEASE_CLASS_NAMES_PATH", str(tmp_path / "missing.json"))
+    response = client.post(
+        "/diagnose",
+        files={"image": ("leaf.png", _png_bytes(), "image/png")},
+        data={
+            "observed_at": "2026-12-07T17:30:00+05:30",
+            "timezone": "Asia/Kolkata",
+            "observation_date": "2026-12-07",
+            "latitude": "28.25",
+            "longitude": "77.07",
+            "altitude": "215.5",
+            "location_accuracy_m": "12.0",
+        },
+    )
+    assert response.status_code == 200
+    report = response.json()["case_report"]
+    assert report["observation"]["observed_at"] == "2026-12-07T17:30:00+05:30"
+    assert report["observation"]["timezone"] == "Asia/Kolkata"
+    assert report["observation"]["latitude"] == 28.25
+    assert report["observation"]["longitude"] == 77.07
+    assert report["observation"]["altitude_m"] == 215.5
+    assert report["monitoring_plan"]["window_days"] == 7
+    assert [item["day"] for item in report["monitoring_plan"]["checkpoints"]] == [3, 7]
+
+
+def test_diagnose_uses_server_timestamp_when_client_timestamp_missing(monkeypatch, tmp_path):
+    monkeypatch.setenv("CROP_DISEASE_MODEL_PATH", str(tmp_path / "missing.keras"))
+    monkeypatch.setenv("CROP_DISEASE_CLASS_NAMES_PATH", str(tmp_path / "missing.json"))
+    response = client.post(
+        "/diagnose",
+        files={"image": ("leaf.png", _png_bytes(), "image/png")},
+    )
+    assert response.status_code == 200
+    observation = response.json()["case_report"]["observation"]
+    assert observation["observed_at"]
+    assert observation["observation_date"]
