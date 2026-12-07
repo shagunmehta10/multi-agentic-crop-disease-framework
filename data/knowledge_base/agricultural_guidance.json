@@ -6,7 +6,13 @@
     "disease": "general plant health",
     "scope": "general",
     "content": "Integrated pest management combines biological, cultural, physical and crop-specific practices. It emphasizes prevention, monitoring, healthy crops, and minimizing risks from pesticide use. This source is general IPM context and does not establish a treatment for any particular crop disease.",
-    "tags": ["integrated pest management", "prevention", "monitoring", "non-chemical", "pesticide risk"],
+    "tags": [
+      "integrated pest management",
+      "prevention",
+      "monitoring",
+      "non-chemical",
+      "pesticide risk"
+    ],
     "publisher": "Food and Agriculture Organization of the United Nations",
     "url": "https://www.fao.org/pest-and-pesticide-management/ipm/integrated-pest-management/en",
     "source_type": "official_guidance",
@@ -20,7 +26,14 @@
     "disease": "general plant health",
     "scope": "general",
     "content": "IPM decisions should be adapted to local ecological and farming conditions. Prevention, monitoring, sanitation, resistant varieties where appropriate, and non-chemical methods are important. Pesticides should follow applicable legal requirements, crop registration, product label directions, rates, timings and pre-harvest intervals. This general source is not a crop-disease-specific prescription.",
-    "tags": ["integrated pest management", "local adaptation", "sanitation", "crop registration", "label directions", "pre-harvest interval"],
+    "tags": [
+      "integrated pest management",
+      "local adaptation",
+      "sanitation",
+      "crop registration",
+      "label directions",
+      "pre-harvest interval"
+    ],
     "publisher": "Food and Agriculture Organization of the United Nations",
     "url": "https://www.fao.org/agriculture/crops/thematic-sitemap/theme/spi/scpi-home/managing-ecosystems/integrated-pest-management/ipm-how/en/",
     "source_type": "official_guidance",
@@ -34,11 +47,42 @@
     "disease": "multiple diseases",
     "scope": "index_only",
     "content": "The ICAR-NRIIPM extension page lists crop-specific folders for bitter gourd, bottle gourd, brinjal, chilli, cole crops, cucumber, guava, kinnow, okra, onion, potato and tomato. The index identifies relevant publications but does not itself provide disease-specific treatment instructions. Obtain and review the relevant crop folder before making a crop-disease recommendation.",
-    "tags": ["India", "Haryana", "ICAR", "extension", "tomato", "potato", "crop protection"],
+    "tags": [
+      "India",
+      "Haryana",
+      "ICAR",
+      "extension",
+      "tomato",
+      "potato",
+      "crop protection"
+    ],
     "publisher": "ICAR-National Research Institute for Integrated Pest Management",
     "url": "https://nriipm.res.in/extension-folders.aspx",
     "source_type": "official_resource_index",
     "region": "India: Haryana",
     "retrieved_on": "2026-12-07"
+  },
+  {
+    "id": "ICAR-INDHORT-POTATO-LATE-BLIGHT-2020",
+    "title": "Potato late blight and its management",
+    "crop": "Potato",
+    "disease": "Late blight",
+    "scope": "crop_disease",
+    "content": "ICAR Indian Horticulture article by scientists associated with the Central Potato Research Institute, Shimla. The article identifies Phytophthora infestans as the cause of potato late blight and is intended to educate government functionaries and farmers about the disease and its management. This indexed abstract does not provide a verified local product recommendation or dosage; obtain and review the full article and current local extension guidance before any intervention.",
+    "tags": [
+      "potato",
+      "late blight",
+      "Phytophthora infestans",
+      "India",
+      "Himachal Pradesh",
+      "Central Potato Research Institute"
+    ],
+    "publisher": "Indian Council of Agricultural Research (Indian Horticulture); authors affiliated with Central Potato Research Institute, Shimla",
+    "url": "https://epubs.icar.org.in/index.php/IndHort/article/view/102049",
+    "source_type": "research_extension_article",
+    "region": "India",
+    "retrieved_on": "2026-12-07",
+    "review_status": "metadata_and_abstract_checked_full_text_not_yet_reviewed",
+    "treatment_authorization": false
   }
 ]
