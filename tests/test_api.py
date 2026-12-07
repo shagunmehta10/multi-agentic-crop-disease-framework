@@ -1,0 +1,45 @@
+from io import BytesIO
+
+from fastapi.testclient import TestClient
+from PIL import Image
+
+from crop_disease.api import app
+
+client = TestClient(app)
+
+
+def _png_bytes():
+    image = Image.new("RGB", (32, 32), color=(30, 150, 40))
+    buffer = BytesIO()
+    image.save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+def test_diagnose_rejects_non_image_upload():
+    response = client.post(
+        "/diagnose",
+        files={"image": ("leaf.png", b"not-an-image", "image/png")},
+    )
+    assert response.status_code == 400
+
+
+def test_diagnose_accepts_image_and_returns_safe_model_status(monkeypatch, tmp_path):
+    monkeypatch.setenv("CROP_DISEASE_MODEL_PATH", str(tmp_path / "missing.keras"))
+    monkeypatch.setenv("CROP_DISEASE_CLASS_NAMES_PATH", str(tmp_path / "missing.json"))
+    response = client.post(
+        "/diagnose",
+        files={"image": ("leaf.png", _png_bytes(), "image/png")},
+        data={"crop_name": "Tomato", "growth_stage": "flowering"},
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["status"] == "vision_model_not_configured"
+    assert "diagnosis" not in payload
+
+
+def test_diagnose_rejects_unsupported_file_type():
+    response = client.post(
+        "/diagnose",
+        files={"image": ("leaf.gif", b"GIF89a", "image/gif")},
+    )
+    assert response.status_code == 415
