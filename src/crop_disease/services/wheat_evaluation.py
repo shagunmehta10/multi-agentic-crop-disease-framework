@@ -59,6 +59,8 @@ def _load_row(row: dict, manifest_dir: Path, row_number: int) -> dict:
 
     image_path = (manifest_dir / image_value).resolve()
     mask_path = (manifest_dir / mask_value).resolve()
+    if not image_path.is_relative_to(manifest_dir) or not mask_path.is_relative_to(manifest_dir):
+        raise ValueError("path_outside_manifest_directory")
     if not image_path.is_file() or not mask_path.is_file():
         raise ValueError("image_or_mask_file_missing")
 
@@ -122,6 +124,14 @@ def evaluate_wheat_manifest(manifest_path: str | Path) -> dict:
             continue
 
         for baseline, follow_up in zip(records, records[1:]):
+            if baseline["dimensions"] != follow_up["dimensions"]:
+                excluded_sequences.append({
+                    "sequence_id": sequence_id,
+                    "reason": "dimensions_differ_between_adjacent_observations",
+                    "baseline_row": baseline["row_number"],
+                    "follow_up_row": follow_up["row_number"],
+                })
+                continue
             result = compare_aligned_leaf_masks(
                 baseline_image=baseline["image_path"].read_bytes(),
                 follow_up_image=follow_up["image_path"].read_bytes(),
