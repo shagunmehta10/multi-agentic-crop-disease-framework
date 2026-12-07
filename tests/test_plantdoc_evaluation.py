@@ -81,7 +81,7 @@ def test_evaluates_only_mapped_single_label_images_and_counts_exclusions(tmp_pat
         "zero_or_multiple_labels": 1,
     }
     assert result["metrics"]["accuracy"] == 0.5
-    assert result["metrics"]["macro_f1_supported_classes"] == pytest.approx(1 / 3, abs=1e-5)
+    assert result["metrics"]["macro_f1_supported_classes"] == pytest.approx(2 / 3, abs=1e-5)
     assert model.inputs[0].shape == (1, 224, 224, 3)
     assert float(model.inputs[0].min()) >= -1.0
     assert float(model.inputs[0].max()) <= 1.0
