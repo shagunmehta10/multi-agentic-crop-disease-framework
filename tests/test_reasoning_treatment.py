@@ -33,20 +33,39 @@ def test_treatment_blocks_mismatched_crop_or_disease_even_if_flag_is_set():
         "diagnosis": {"crop": "Tomato", "disease": "Early blight"},
         "evidence_status": "disease_specific_evidence_available",
         "retrieved_evidence": [{
-            "id": "ICAR-123", "scope": "crop_disease", "crop": "Potato",
-            "disease": "Late blight", "publisher": "ICAR", "url": "https://example.org/icar",
+            "id": "ICAR-123", "title": "Potato late blight guide", "scope": "crop_disease",
+            "crop": "Potato", "disease": "Late blight", "publisher": "ICAR",
+            "url": "https://example.org/icar",
+            "treatment_authorization": True, "review_status": "reviewed_full_text",
         }],
     })
     assert result["status"] == "treatment_blocked"
 
 
-def test_specific_sources_still_require_expert_review():
+def test_abstract_only_sources_cannot_authorize_treatment():
     result = treatment_agent({
         "diagnosis": {"crop": "Tomato", "disease": "Early blight"},
         "evidence_status": "disease_specific_evidence_available",
         "retrieved_evidence": [{
-            "id": "ICAR-123", "title": "Tomato early blight management", "scope": "crop_disease", "crop": "Tomato",
-            "disease": "Early blight", "publisher": "ICAR", "url": "https://example.org/icar",
+            "id": "ICAR-123", "title": "Tomato early blight management",
+            "scope": "crop_disease", "crop": "Tomato", "disease": "Early blight",
+            "publisher": "ICAR", "url": "https://example.org/icar",
+            "treatment_authorization": False,
+            "review_status": "abstract_checked_full_text_not_yet_reviewed",
+        }],
+    })
+    assert result["status"] == "treatment_blocked"
+
+
+def test_specific_reviewed_sources_still_require_expert_review():
+    result = treatment_agent({
+        "diagnosis": {"crop": "Tomato", "disease": "Early blight"},
+        "evidence_status": "disease_specific_evidence_available",
+        "retrieved_evidence": [{
+            "id": "ICAR-123", "title": "Tomato early blight management",
+            "scope": "crop_disease", "crop": "Tomato", "disease": "Early blight",
+            "publisher": "ICAR", "url": "https://example.org/icar",
+            "treatment_authorization": True, "review_status": "reviewed_full_text",
         }],
     })
     assert result["status"] == "treatment_requires_review"
