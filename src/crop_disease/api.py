@@ -33,6 +33,7 @@ ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "image/webp"}
 ALLOWED_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp"}
 MAX_IMAGE_PIXELS = 25_000_000
 FORMAT_BY_SUFFIX = {".jpg": "JPEG", ".jpeg": "JPEG", ".png": "PNG", ".webp": "WEBP"}
+MIME_BY_SUFFIX = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}
 
 
 def _validate_image_bytes(content: bytes, filename: str, content_type: str) -> tuple[int, int]:
@@ -41,6 +42,8 @@ def _validate_image_bytes(content: bytes, filename: str, content_type: str) -> t
     mime = (content_type or "").lower()
     if suffix not in ALLOWED_SUFFIXES or mime not in ALLOWED_CONTENT_TYPES:
         raise HTTPException(status_code=415, detail="Upload a JPG, PNG, or WebP image.")
+    if mime != MIME_BY_SUFFIX[suffix]:
+        raise HTTPException(status_code=415, detail="Declared content type does not match the file extension.")
     from PIL import Image, UnidentifiedImageError
     try:
         with warnings.catch_warnings():
