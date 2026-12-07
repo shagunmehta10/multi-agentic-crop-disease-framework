@@ -94,3 +94,40 @@ def test_aligned_mask_comparison_endpoint_requires_alignment_confirmation():
         },
     )
     assert response.status_code == 422
+
+def test_aligned_mask_comparison_endpoint_rejects_malformed_upload():
+    response = client.post(
+        "/monitor/compare-aligned-masks",
+        files={
+            "baseline_image": ("base.png", b"not-an-image", "image/png"),
+            "follow_up_image": ("follow.png", _png_bytes(), "image/png"),
+            "baseline_mask": ("base-mask.png", _mask_bytes(20), "image/png"),
+            "follow_up_mask": ("follow-mask.png", _mask_bytes(40), "image/png"),
+        },
+        data={
+            "baseline_date": "2026-12-01",
+            "follow_up_date": "2026-12-05",
+            "sequence_id": "wheat-001",
+            "alignment_confirmed": "true",
+        },
+    )
+    assert response.status_code == 422
+
+
+def test_aligned_mask_comparison_endpoint_rejects_mismatched_dimensions():
+    response = client.post(
+        "/monitor/compare-aligned-masks",
+        files={
+            "baseline_image": ("base.png", _png_bytes(), "image/png"),
+            "follow_up_image": ("follow.png", _png_bytes(size=(10, 10)), "image/png"),
+            "baseline_mask": ("base-mask.png", _mask_bytes(20), "image/png"),
+            "follow_up_mask": ("follow-mask.png", _mask_bytes(40), "image/png"),
+        },
+        data={
+            "baseline_date": "2026-12-01",
+            "follow_up_date": "2026-12-05",
+            "sequence_id": "wheat-001",
+            "alignment_confirmed": "true",
+        },
+    )
+    assert response.status_code == 422
