@@ -9,7 +9,7 @@ def _after_vision(state: CropWorkflowState) -> str:
 
 
 def _after_reasoning(state: CropWorkflowState) -> str:
-    return "treatment" if state.get("retrieved_evidence") else END
+    return "treatment" if state.get("evidence_status") == "disease_specific_evidence_available" else END
 
 
 def build_workflow():
