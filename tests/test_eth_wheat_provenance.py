@@ -67,3 +67,25 @@ def test_inventory_records_missing_and_unsafe_references_without_hashing_them(tm
     assert report["accounting"]["invalid_file_references"] == 2
     assert report["accounting"]["unique_files_hashed"] == 0
     assert len(report["row_errors"]) == 2
+
+
+def test_inventory_can_be_verified_when_saved_outside_dataset_root(tmp_path):
+    manifest = _manifest(tmp_path)
+    output = tmp_path / "reports" / "eth_wheat_provenance.json"
+    create_provenance_inventory(manifest, output)
+    report = verify_provenance_inventory(output)
+    assert report["status"] == "verified"
+    assert report["manifest_valid"] is True
+    assert report["files_valid"] == 2
+
+
+def test_verification_detects_manifest_modification(tmp_path):
+    manifest = _manifest(tmp_path)
+    output = tmp_path / "reports" / "inventory.json"
+    create_provenance_inventory(manifest, output)
+    with manifest.open("a", encoding="utf-8") as stream:
+        stream.write("\\n")
+    report = verify_provenance_inventory(output)
+    assert report["status"] == "verification_failed"
+    assert report["manifest_valid"] is False
+    assert "manifest_sha256_mismatch" in report["manifest_errors"]
