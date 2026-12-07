@@ -76,6 +76,8 @@ docs/           # Architecture and dataset documentation
 tests/          # Automated tests
 ```
 
+The ETH-specific candidate manifest builder is available at `scripts/build_eth_wheat_manifest.py`, backed by `crop_disease.services.eth_wheat_manifest`. It follows the upstream SYMPATHIQUE-Wheat sequence-ID filename convention and date-folder layout, and performs exact-stem joins to a user-selected aligned-mask directory. It writes a candidate inventory and keeps alignment confirmation false unless the operator explicitly attests to mask provenance. See [docs/eth-wheat-dataset-integration.md](docs/eth-wheat-dataset-integration.md). The real dataset has not been downloaded or evaluated by CI; actual counts and mask semantics still require local dataset inspection.
+
 ## Reproducible wheat-sequence evaluation
 
 A manifest-driven evaluation workflow is available at `scripts/evaluate_wheat_sequences.py`. It validates explicit sequence IDs, ISO observation dates, image/mask paths, curator alignment confirmation, image readability, per-observation dimensions, and binary mask values. It compares adjacent dated observations within each sequence and records excluded rows/sequences with reasons. The manifest schema, command, and interpretation limits are documented in [docs/wheat-sequence-evaluation.md](docs/wheat-sequence-evaluation.md).
