@@ -19,3 +19,4 @@ class CropWorkflowState(TypedDict, total=False):
     follow_up: dict[str, Any]
     status: str
     messages: list[str]
+    case_report: dict[str, Any]
