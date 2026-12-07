@@ -121,3 +121,8 @@ The PlantVillage training entry point is `scripts/train_vision.py`. It validates
 
 
 Training validates the exported dataset metadata before fitting and generates a `training_curves.png` plot alongside the model, class list, CSV history and evaluation JSON. See [the training guide](docs/vision-training.md).
+
+
+## Vision model status and responsible use
+
+The MobileNetV2 implementation is ready for local training, but trained weights and empirical performance metrics have not yet been produced. Its softmax output is an uncalibrated score, not a disease probability or severity measure. Review [the model card](docs/model-card-mobilenetv2.md) before interpreting predictions. Field validation and external PlantDoc evaluation remain pending.
