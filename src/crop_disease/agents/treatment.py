@@ -19,6 +19,8 @@ def treatment_agent(state: CropWorkflowState) -> CropWorkflowState:
         and item.get("url")
         and item.get("publisher")
         and validate_document(item)
+        and item.get("treatment_authorization") is True
+        and item.get("review_status") == "reviewed_full_text"
     ]
     if not diagnosis:
         reason = "No vision prediction is available."
