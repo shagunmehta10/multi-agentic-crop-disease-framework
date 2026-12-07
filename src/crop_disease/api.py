@@ -24,6 +24,15 @@ app = FastAPI(
     version=__version__,
 )
 
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["https://agromultiagent.vercel.app"],
+    allow_origin_regex=r"https://.*\\.vercel\\.app",
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["*"],
+)
+
 class FollowUpRequest(BaseModel):
     observation_date: date
     follow_up_date: date
