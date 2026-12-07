@@ -64,7 +64,7 @@ def test_report_marks_follow_up_as_user_reported_and_weather_as_context():
     assert report["weather"]["available"] is True
     assert "does not establish disease causation" in report["weather"]["interpretation"]
     assert report["follow_up"]["source"] == "user_reported"
-    assert "not an automated image comparison" in report["follow_up"]["interpretation"]
+    assert "not an automated image comparison" in report["follow_up"]["interpretation"].lower()
 
 
 def test_report_handles_no_model_or_evidence():
