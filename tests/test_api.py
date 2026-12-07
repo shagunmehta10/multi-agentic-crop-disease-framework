@@ -43,3 +43,31 @@ def test_diagnose_rejects_unsupported_file_type():
         files={"image": ("leaf.gif", b"GIF89a", "image/gif")},
     )
     assert response.status_code == 415
+
+def test_diagnose_requires_coordinate_pair():
+    response = client.post(
+        "/diagnose",
+        files={"image": ("leaf.png", _png_bytes(), "image/png")},
+        data={"latitude": "28.5"},
+    )
+    assert response.status_code == 422
+
+
+def test_diagnose_rejects_out_of_range_coordinates():
+    response = client.post(
+        "/diagnose",
+        files={"image": ("leaf.png", _png_bytes(), "image/png")},
+        data={"latitude": "95", "longitude": "77"},
+    )
+    assert response.status_code == 422
+
+
+def test_diagnose_rejects_file_over_limit(monkeypatch):
+    import crop_disease.api as api_module
+
+    monkeypatch.setattr(api_module, "MAX_IMAGE_BYTES", 16)
+    response = client.post(
+        "/diagnose",
+        files={"image": ("leaf.png", _png_bytes(), "image/png")},
+    )
+    assert response.status_code == 413
