@@ -34,47 +34,41 @@ def _connect():
 def init_database() -> None:
     postgres = _database_url() is not None
     with _connect() as connection:
-        if postgres:
-            connection.execute("""
-                CREATE TABLE IF NOT EXISTS diagnosis_cases (
-                    id TEXT PRIMARY KEY,
-                    created_at TIMESTAMPTZ NOT NULL,
-                    crop TEXT,
-                    disease TEXT,
-                    location TEXT,
-                    status TEXT NOT NULL,
-                    report_json JSONB NOT NULL
-                )
-            """)
-            connection.execute(
-                "CREATE INDEX IF NOT EXISTS idx_diagnosis_cases_created_at "
-                "ON diagnosis_cases(created_at DESC)"
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS diagnosis_cases (
+                id TEXT PRIMARY KEY,
+                created_at TIMESTAMPTZ NOT NULL,
+                crop TEXT,
+                disease TEXT,
+                location TEXT,
+                status TEXT NOT NULL,
+                report_json JSONB NOT NULL
             )
-        else:
-            connection.execute("""
-                CREATE TABLE IF NOT EXISTS diagnosis_cases (
-                    id TEXT PRIMARY KEY,
-                    created_at TEXT NOT NULL,
-                    crop TEXT,
-                    disease TEXT,
-                    location TEXT,
-                    status TEXT NOT NULL,
-                    report_json TEXT NOT NULL
-                )
-            """)
-            connection.execute(
-                "CREATE INDEX IF NOT EXISTS idx_diagnosis_cases_created_at "
-                "ON diagnosis_cases(created_at DESC)"
+        """ if postgres else """
+            CREATE TABLE IF NOT EXISTS diagnosis_cases (
+                id TEXT PRIMARY KEY,
+                created_at TEXT NOT NULL,
+                crop TEXT,
+                disease TEXT,
+                location TEXT,
+                status TEXT NOT NULL,
+                report_json TEXT NOT NULL
             )
+        """)
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_diagnosis_cases_created_at "
+            "ON diagnosis_cases(created_at DESC)"
+        )
 
 
 def save_case(report: dict[str, Any], *, crop: str | None = None,
               location: str | None = None) -> dict[str, Any]:
     init_database()
     diagnosis = report.get("diagnosis") or {}
+    created = datetime.now(timezone.utc)
     case = {
         "id": str(uuid.uuid4()),
-        "created_at": datetime.now(timezone.utc).isoformat(),
+        "created_at": created.isoformat(),
         "crop": crop or diagnosis.get("crop"),
         "disease": diagnosis.get("disease"),
         "location": location,
@@ -83,17 +77,22 @@ def save_case(report: dict[str, Any], *, crop: str | None = None,
     }
     postgres = _database_url() is not None
     placeholder = "%s" if postgres else "?"
+    values = (
+        case["id"], created if postgres else case["created_at"], case["crop"],
+        case["disease"], case["location"], case["status"],
+    )
+    if postgres:
+        from psycopg.types.json import Jsonb
+        report_value = Jsonb(report)
+    else:
+        report_value = json.dumps(report, ensure_ascii=False)
     with _connect() as connection:
         connection.execute(
             f"""INSERT INTO diagnosis_cases
                 (id, created_at, crop, disease, location, status, report_json)
                 VALUES ({placeholder}, {placeholder}, {placeholder}, {placeholder},
                         {placeholder}, {placeholder}, {placeholder})""",
-            (
-                case["id"], case["created_at"], case["crop"], case["disease"],
-                case["location"], case["status"],
-                json.dumps(report, ensure_ascii=False),
-            ),
+            (*values, report_value),
         )
     return case
 
@@ -107,7 +106,11 @@ def list_cases(limit: int = 50) -> list[dict[str, Any]]:
                 FROM diagnosis_cases ORDER BY created_at DESC LIMIT {placeholder}""",
             (max(1, min(limit, 100)),),
         ).fetchall()
-    return [dict(row) for row in rows]
+    result = [dict(row) for row in rows]
+    for row in result:
+        if isinstance(row.get("created_at"), datetime):
+            row["created_at"] = row["created_at"].isoformat()
+    return result
 
 
 def get_case(case_id: str) -> dict[str, Any] | None:
@@ -122,4 +125,6 @@ def get_case(case_id: str) -> dict[str, Any] | None:
     result = dict(row)
     report = result.pop("report_json")
     result["report"] = report if isinstance(report, dict) else json.loads(report)
+    if isinstance(result.get("created_at"), datetime):
+        result["created_at"] = result["created_at"].isoformat()
     return result
