@@ -1,6 +1,5 @@
 """FastAPI entry point for the crop-disease research prototype."""
 from datetime import date, datetime, timezone as dt_timezone
-from pathlib import Path
 from tempfile import NamedTemporaryFile
 import io
 import warnings
@@ -8,8 +7,7 @@ import warnings
 import httpx
 from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, Response
-from fastapi.staticfiles import StaticFiles
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from crop_disease.agents.monitoring import monitoring_agent
 from crop_disease.services.progression import compare_aligned_leaf_masks
@@ -326,21 +324,3 @@ async def daily_weather(
     except ValueError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
-
-# Serve the lightweight web dashboard and its local assets from the same API.
-WEB_DIR = Path(__file__).resolve().parents[2] / "web"
-if WEB_DIR.is_dir():
-    app.mount("/assets", StaticFiles(directory=WEB_DIR), name="assets")
-
-
-@app.get("/", include_in_schema=False)
-def web_dashboard():
-    index_file = WEB_DIR / "index.html"
-    if not index_file.is_file():
-        raise HTTPException(status_code=404, detail="Web dashboard files are not installed.")
-    return FileResponse(index_file)
-
-
-# Serve static frontend files at the root paths used by Vercel as well.
-if WEB_DIR.is_dir():
-    app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web-root")
