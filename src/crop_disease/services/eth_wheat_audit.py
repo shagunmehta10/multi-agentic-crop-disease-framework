@@ -40,6 +40,9 @@ def audit_eth_manifest(manifest_path: str | Path, sample_limit: int = 12) -> dic
     observed_intensities = Counter()
     total_pixels = 0
     aligned_attestations = 0
+    unconfirmed_rows = 0
+    invalid_alignment_values = 0
+    off_level_pixels = 0
     samples = []
 
     for line_number, row in enumerate(rows, start=2):
@@ -69,6 +72,10 @@ def audit_eth_manifest(manifest_path: str | Path, sample_limit: int = 12) -> dic
             if mask_values.size == 0:
                 raise ValueError("empty_mask")
             vals, counts = np.unique(mask_values, return_counts=True)
+            nearest_levels = EXPECTED_LEVELS[
+                np.abs(mask_values[..., None].astype(np.int16) - EXPECTED_LEVELS.astype(np.int16)).argmin(axis=-1)
+            ]
+            off_level_pixels += int(np.count_nonzero(np.abs(mask_values.astype(np.int16) - nearest_levels.astype(np.int16)) > 3))
             for value, count in zip(vals.tolist(), counts.tolist()):
                 observed_intensities[str(value)] += count
             # Nearest class-level mapping is reported, not silently written back.
@@ -78,8 +85,13 @@ def audit_eth_manifest(manifest_path: str | Path, sample_limit: int = 12) -> dic
             total_pixels += int(mask_values.size)
             dimensions[f"{image_size[0]}x{image_size[1]}"] += 1
             encodings[encoding] += 1
-            if (row.get("alignment_confirmed") or "").strip().lower() == "true":
+            alignment_value = (row.get("alignment_confirmed") or "").strip().lower()
+            if alignment_value == "true":
                 aligned_attestations += 1
+            elif alignment_value == "false":
+                unconfirmed_rows += 1
+            else:
+                invalid_alignment_values += 1
             sequence_dates[sequence_id].append(observed.isoformat())
             if len(samples) < sample_limit:
                 samples.append({
@@ -113,6 +125,9 @@ def audit_eth_manifest(manifest_path: str | Path, sample_limit: int = 12) -> dic
             "sequences_with_two_or_more_observations": sequences_with_pairs,
             "sequences_with_duplicate_dates": len(duplicate_date_sequences),
             "alignment_confirmed_rows": aligned_attestations,
+            "alignment_unconfirmed_rows": unconfirmed_rows,
+            "invalid_alignment_values": invalid_alignment_values,
+            "mask_pixels_not_within_3_intensity_levels_of_expected_class_value": off_level_pixels,
             "dimension_groups": dict(dimensions),
             "mask_encodings": dict(encodings),
             "total_mask_pixels": total_pixels,
@@ -124,7 +139,7 @@ def audit_eth_manifest(manifest_path: str | Path, sample_limit: int = 12) -> dic
         "sample_pairs": samples,
         "limitations": [
             "Nearest class IDs are descriptive diagnostics; this audit does not alter masks or prove their class semantics.",
-            "Intensity values between expected levels may result from interpolation; inspect histograms and representative source masks.",
+            "Intensity values not near expected 0-6 levels may result from interpolation or a different encoding; inspect the histogram and representative masks before evaluation.",
             "Matching dimensions and metadata do not independently prove geometric registration quality or mask provenance.",
             "No disease-severity score, biological progression, or treatment-effectiveness conclusion is produced.",
         ],
