@@ -95,8 +95,9 @@ def create_provenance_inventory(
                 "supplied by the operator; verify them against the downloaded release."
             ),
         },
+        "dataset_root": str(root),
         "manifest": {
-            "file": manifest.name,
+            "file": manifest.relative_to(root).as_posix(),
             "sha256": _sha256(manifest),
             "size_bytes": manifest.stat().st_size,
             "input_rows": len(rows),
@@ -126,10 +127,15 @@ def create_provenance_inventory(
 def verify_provenance_inventory(inventory_path: str | Path) -> dict[str, Any]:
     """Recompute all recorded hashes relative to the inventory file directory."""
     inventory_file = Path(inventory_path).resolve(strict=True)
-    root = inventory_file.parent.resolve()
     inventory = json.loads(inventory_file.read_text(encoding="utf-8"))
     if inventory.get("schema_version") != "1.0":
         raise ValueError("unsupported_provenance_inventory_schema")
+    dataset_root_value = inventory.get("dataset_root")
+    if not isinstance(dataset_root_value, str) or not dataset_root_value:
+        raise ValueError("inventory_missing_dataset_root")
+    root = Path(dataset_root_value).resolve(strict=True)
+    if not root.is_dir():
+        raise ValueError("inventory_dataset_root_is_not_a_directory")
 
     manifest_record = inventory.get("manifest") or {}
     manifest_errors = []
