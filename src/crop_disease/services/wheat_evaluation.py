@@ -43,9 +43,13 @@ def _normalize_mask(path: Path, encoding: str) -> bytes:
     elif encoding == ETH_MASK_ENCODING:
         if values.size == 0 or values.min() < 0 or values.max() > 255:
             raise ValueError("invalid_eth_mask_intensity_range")
-        class_ids = np.rint(values / (255.0 / 6.0)).astype(np.uint8)
+        levels = np.rint(np.arange(7) * (255.0 / 6.0)).astype(np.float32)
+        distances = np.abs(values[..., None] - levels)
+        nearest = distances.argmin(axis=-1)
+        if np.any(distances.min(axis=-1) > 3):
+            raise ValueError("eth_mask_contains_values_far_from_expected_class_levels")
         # Count segmentation classes 1-4; exclude background and point classes 5-6.
-        binary = np.isin(class_ids, (1, 2, 3, 4))
+        binary = np.isin(nearest, (1, 2, 3, 4))
     else:
         raise ValueError(f"unsupported_mask_encoding:{encoding}")
 
