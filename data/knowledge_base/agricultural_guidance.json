@@ -84,5 +84,28 @@
     "retrieved_on": "2026-12-07",
     "review_status": "metadata_and_abstract_checked_full_text_not_yet_reviewed",
     "treatment_authorization": false
+  },
+  {
+    "id": "ICAR-INDHORT-TOMATO-EARLY-BLIGHT-2018",
+    "title": "Managing early blight disease in tomato",
+    "crop": "Tomato",
+    "disease": "Early blight",
+    "scope": "crop_disease",
+    "content": "ICAR Indian Horticulture article by R K Singh and Satyandra Singh, scientists at the Indian Institute of Vegetable Research, Varanasi. Its abstract describes early blight as a serious tomato disease and identifies screening of resistant tomato varieties or lines as a management approach. The abstract does not supply a validated local chemical prescription. Obtain and review the full publication and current local extension advice before any intervention.",
+    "tags": [
+      "tomato",
+      "early blight",
+      "Alternaria",
+      "India",
+      "Indian Institute of Vegetable Research",
+      "resistant varieties"
+    ],
+    "publisher": "Indian Council of Agricultural Research; Indian Institute of Vegetable Research, Varanasi",
+    "url": "https://epubs.icar.org.in/index.php/IndHort/article/view/84679",
+    "source_type": "research_extension_article",
+    "region": "India",
+    "retrieved_on": "2026-12-07",
+    "review_status": "abstract_checked_full_text_not_yet_reviewed",
+    "treatment_authorization": false
   }
 ]
