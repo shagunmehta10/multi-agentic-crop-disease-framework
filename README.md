@@ -2,7 +2,7 @@
 
 An AI-driven decision-support prototype for early crop disease detection, environmental reasoning, personalized treatment recommendations, and disease progression monitoring.
 
-> **Project status:** research prototype under active development. The repository includes a MobileNetV2 training/inference path, image-upload API, LangGraph agents, TF-IDF source retrieval, NASA POWER weather access, and dated user-reported follow-up triage. The classifier still requires local training and independent field-image evaluation. The knowledge base contains a small set of official/research source records; some are abstract-level only and do not authorize prescriptions. Image-based progression analysis remains outstanding. Do not treat predictions or outputs as validated agricultural advice.
+> **Project status:** research prototype under active development. The repository includes a MobileNetV2 training/inference path, image-upload API, LangGraph agents, TF-IDF source retrieval, NASA POWER weather access, and dated user-reported follow-up triage. The classifier still requires local training and independent field-image evaluation. The knowledge base contains a small set of official/research source records; some are abstract-level only and do not authorize prescriptions. Paired aligned symptom-mask measurement is available as an experimental endpoint; automated segmentation and field-validated progression analysis remain outstanding. Do not treat predictions or outputs as validated agricultural advice.
 
 ## Objectives
 
@@ -61,7 +61,7 @@ uvicorn crop_disease.api:app --reload
 
 Then open http://127.0.0.1:8000/docs.
 
-The API exposes health, workflow status, NASA POWER weather retrieval, and a validated image-upload endpoint (`POST /diagnose`). The diagnosis endpoint accepts JPG, PNG, and WebP uploads up to 10 MB. It returns an explicit `vision_model_not_configured` status until the locally trained model and class-name file are present; it does not fabricate predictions. Open `/docs` to try the endpoints.
+The API exposes health, workflow status, NASA POWER weather retrieval, a validated image-upload endpoint (`POST /diagnose`), and an experimental paired symptom-mask measurement endpoint (`POST /monitor/compare-aligned-masks`). The diagnosis endpoint accepts JPG, PNG, and WebP uploads up to 10 MB. It returns an explicit `vision_model_not_configured` status until the locally trained model and class-name file are present; it does not fabricate predictions. Open `/docs` to try the endpoints.
 
 ## Repository layout
 
@@ -75,6 +75,10 @@ data/           # Dataset instructions; raw data stays out of Git
 docs/           # Architecture and dataset documentation
 tests/          # Automated tests
 ```
+
+## Follow-up image measurement experiment
+
+`POST /monitor/compare-aligned-masks` accepts baseline and follow-up leaf images plus corresponding binary symptom masks, dates, a sequence identifier, and an explicit alignment confirmation. It reports foreground mask area and its change in percentage points. This is a measurement utility only: it does not generate masks, diagnose disease, estimate validated severity, or infer treatment effectiveness. Use it only with images from the same leaf sequence that have been geometrically aligned and consistently segmented. The experiment is intended to support the wheat sequence research path; it does not imply all-crop progression coverage.
 
 ## Safety and limitations
 
