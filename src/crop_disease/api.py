@@ -12,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from crop_disease.agents.monitoring import monitoring_agent
 from crop_disease.services.progression import compare_aligned_leaf_masks
+from crop_disease.services.image_quality import analyze_leaf_image
 from crop_disease import __version__
 from crop_disease.agents.vision import _model_paths, _onnx_model_path
 from crop_disease.services.weather import fetch_daily_weather
@@ -142,6 +143,7 @@ async def diagnose_leaf(
 
     suffix = Path(image.filename or "").suffix.lower()
     _validate_image_bytes(content, image.filename or "", image.content_type or "")
+    image_quality = analyze_leaf_image(content)
 
     temporary_path: str | None = None
     try:
@@ -161,6 +163,7 @@ async def diagnose_leaf(
             "timezone": timezone_name,
             "altitude": altitude,
             "location_accuracy_m": location_accuracy_m,
+            "image_quality": image_quality,
             "messages": [],
         })
         report = result.get("case_report", result)
