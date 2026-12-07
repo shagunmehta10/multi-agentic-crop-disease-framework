@@ -49,7 +49,7 @@ def main() -> None:
         raise SystemExit("--validation-fraction must be between 0.05 and 0.25")
 
     print("Loading PlantVillage color configuration from Hugging Face...")
-    dataset = load_dataset(REPO_ID, "color", trust_remote_code=True)
+    dataset = load_dataset(REPO_ID, "default", trust_remote_code=True)
     train_data = dataset["train"]
     test_data = dataset["test"]
 
