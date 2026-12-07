@@ -131,3 +131,12 @@ The MobileNetV2 implementation is ready for local training, but trained weights 
 ## Structured diagnosis and evidence reports
 
 Every terminal path through the LangGraph diagnosis workflow now attaches a versioned `case_report` object. It separates model predictions from confirmed diagnoses, exposes deduplicated source citations and exact crop/disease matching, records evidence and expert-review gate statuses, and labels weather and user-reported follow-up with their interpretation limits. See [the case-report contract](docs/case-report-schema.md). The report does not generate a prescription or claim validated disease progression.
+
+
+## API upload validation
+
+Both `POST /diagnose` and `POST /monitor/compare-aligned-masks` enforce a 10 MiB per-file limit, allow only JPG/JPEG, PNG, and WebP, require the MIME type to agree with the extension, verify the decoded image format, reject corrupt image payloads, and cap decoded dimensions at 25 megapixels. Malformed image bytes return HTTP 400, unsupported or mismatched formats return HTTP 415, and byte/pixel limits return HTTP 413. Invalid request metadata and measurement constraints return HTTP 422. The paired-mask endpoint applies image validation to all four uploads before comparing masks.
+
+## Experiment provenance
+
+MobileNetV2 training writes a unique UUID run manifest under `models/experiments/`, with dataset inventory and metadata fingerprints, class order, training parameters, environment versions, optional source revision, and SHA-256 checksums for generated artifacts. PlantDoc evaluation also writes a unique manifest under `reports/experiments/` that fingerprints the model, class names, reviewed mapping, source annotation files, and evaluation report. These manifests support traceability; they do not establish dataset authenticity or scientific validity.
