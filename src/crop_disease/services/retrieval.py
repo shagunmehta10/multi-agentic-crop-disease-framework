@@ -7,6 +7,7 @@ crop/disease-specific treatment path.
 from __future__ import annotations
 
 import json
+import os
 import re
 from pathlib import Path
 from typing import Any
@@ -57,13 +58,65 @@ def _document_text(document: dict[str, Any]) -> str:
     )
 
 
+def _retrieve_chroma(
+    query: str,
+    docs: list[dict[str, Any]],
+    top_k: int,
+) -> list[dict[str, Any]]:
+    """Use Chroma's local ONNX embedding function through LangChain."""
+    from langchain_chroma import Chroma
+    from langchain_core.documents import Document
+
+    persist_directory = Path(
+        os.getenv("CROP_DISEASE_CHROMA_PATH", "data/chroma")
+    )
+    persist_directory.mkdir(parents=True, exist_ok=True)
+    store = Chroma(
+        collection_name="agricultural_guidance",
+        persist_directory=str(persist_directory),
+        # Chroma's default embedding function uses its local ONNX MiniLM model.
+        # No external API key or hosted embedding service is required.
+    )
+
+    # Upsert by stable source ID so edits to the curated JSON are reflected.
+    store.add_documents(
+        documents=[
+            Document(
+                page_content=_document_text(item),
+                metadata={
+                    key: value
+                    for key, value in item.items()
+                    if isinstance(value, (str, int, float, bool))
+                },
+            )
+            for item in docs
+        ],
+        ids=[item["id"] for item in docs],
+    )
+
+    matches = store.similarity_search_with_relevance_scores(query, k=top_k)
+    by_id = {item["id"]: item for item in docs}
+    results = []
+    for document, score in matches:
+        source_id = document.metadata.get("id")
+        source = by_id.get(source_id)
+        if source is None:
+            continue
+        results.append({
+            **source,
+            "retrieval_score": round(float(score), 6),
+            "retrieval_method": "chroma_minilm_onnx",
+        })
+    return results
+
+
 def retrieve_evidence(
     crop: str,
     disease: str,
     documents: list[dict[str, Any]] | None = None,
     top_k: int = 5,
 ) -> list[dict[str, Any]]:
-    """Rank source records with TF-IDF sparse vectors and cosine similarity."""
+    """Retrieve traceable evidence with optional Chroma semantic search."""
     if top_k < 1:
         raise ValueError("top_k must be at least 1")
     docs = load_documents() if documents is None else [
@@ -72,9 +125,17 @@ def retrieve_evidence(
     if not docs:
         return []
 
-    corpus = [_document_text(item) for item in docs]
     query = f"{crop} {disease}".replace("_", " ").replace("___", " ")
+    backend = os.getenv("CROP_DISEASE_RETRIEVAL_BACKEND", "tfidf").strip().lower()
+    if backend == "chroma":
+        try:
+            return _retrieve_chroma(query, docs, top_k)
+        except ImportError as exc:
+            raise RuntimeError(
+                "Chroma retrieval was requested but optional requirements-rag.txt are not installed."
+            ) from exc
 
+    corpus = [_document_text(item) for item in docs]
     try:
         from sklearn.feature_extraction.text import TfidfVectorizer
         from sklearn.metrics.pairwise import cosine_similarity
@@ -89,7 +150,6 @@ def retrieve_evidence(
         scores = cosine_similarity(matrix[-1], matrix[:-1]).ravel().tolist()
         method = "tfidf_cosine"
     except ImportError:
-        # Keep the API usable without the optional ML requirements.
         query_tokens = _tokens(query)
         scores = [
             len(query_tokens & _tokens(text)) / max(1, len(query_tokens | _tokens(text)))
@@ -103,11 +163,11 @@ def retrieve_evidence(
             ranked.append((float(score), index, document))
     ranked.sort(key=lambda item: (item[0], item[2].get("scope") == "crop_disease"), reverse=True)
 
-    results = []
-    for score, _, document in ranked[:top_k]:
-        results.append({
+    return [
+        {
             **document,
             "retrieval_score": round(score, 6),
             "retrieval_method": method,
-        })
-    return results
+        }
+        for score, _, document in ranked[:top_k]
+    ]
