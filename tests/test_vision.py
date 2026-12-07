@@ -57,3 +57,29 @@ def test_vision_agent_records_softmax_score_limitation(tmp_path, monkeypatch):
     assert result["diagnosis"]["score_interpretation"] == (
         "uncalibrated_softmax_score_not_a_clinical_or_field_probability"
     )
+
+
+def test_onnx_preprocessing_matches_mobilenet_v2_range():
+    import numpy as np
+    from crop_disease.agents.vision import _preprocess_onnx_image
+
+    pixels = np.array([[[0.0, 127.5, 255.0]]], dtype=np.float32)
+    prepared = _preprocess_onnx_image(pixels)
+    assert np.allclose(prepared, [[[-1.0, 0.0, 1.0]]])
+
+
+def test_vision_agent_accepts_onnx_model_configuration(tmp_path, monkeypatch):
+    onnx_model = tmp_path / "model.onnx"
+    classes = tmp_path / "class_names.json"
+    onnx_model.write_bytes(b"placeholder")
+    classes.write_text('["Tomato___Early_blight"]', encoding="utf-8")
+    monkeypatch.setenv("CROP_DISEASE_ONNX_MODEL_PATH", str(onnx_model))
+    monkeypatch.setenv("CROP_DISEASE_MODEL_PATH", str(tmp_path / "missing.keras"))
+    monkeypatch.setenv("CROP_DISEASE_CLASS_NAMES_PATH", str(classes))
+    monkeypatch.setattr(
+        "crop_disease.agents.vision._predict",
+        lambda *_args: ("Tomato___Early_blight", 0.91),
+    )
+    result = vision_agent({"image_path": "leaf.jpg", "crop_name": "Tomato"})
+    assert result["status"] == "diagnosis_generated"
+    assert result["diagnosis"]["disease"] == "Early blight"
