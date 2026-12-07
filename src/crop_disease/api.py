@@ -58,6 +58,13 @@ async def diagnose_leaf(
     longitude: float | None = Form(default=None),
 ):
     """Run a leaf image through the workflow; no advice is generated without evidence."""
+    if (latitude is None) != (longitude is None):
+        raise HTTPException(status_code=422, detail="Provide both latitude and longitude together.")
+    if latitude is not None and not -90 <= latitude <= 90:
+        raise HTTPException(status_code=422, detail="latitude must be between -90 and 90.")
+    if longitude is not None and not -180 <= longitude <= 180:
+        raise HTTPException(status_code=422, detail="longitude must be between -180 and 180.")
+
     content_type = (image.content_type or "").lower()
     suffix = Path(image.filename or "").suffix.lower()
     if content_type not in ALLOWED_CONTENT_TYPES or suffix not in ALLOWED_SUFFIXES:
