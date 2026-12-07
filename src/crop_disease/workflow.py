@@ -26,7 +26,8 @@ def _after_reasoning(state: CropWorkflowState) -> str:
 
 def _after_treatment(state: CropWorkflowState) -> str:
     """Monitoring follows only a completed expert-review gate."""
-    return "monitoring" if state.get("treatment_plan") else END
+    plan = state.get("treatment_plan") or {}
+    return "monitoring" if plan.get("status") == "treatment_requires_review" else END
 
 
 def build_workflow():
