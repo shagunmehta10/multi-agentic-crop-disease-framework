@@ -2,7 +2,7 @@
 
 An AI-driven decision-support prototype for early crop disease detection, environmental reasoning, personalized treatment recommendations, and disease progression monitoring.
 
-> **Project status:** research prototype under active development. The repository includes a MobileNetV2 training/inference path, image-upload API, LangGraph agents, a conservative local evidence-retrieval baseline, NASA POWER weather access, and user-reported follow-up triage. Model training, external validation, disease-specific source curation, and image-based progression analysis remain outstanding. Do not treat predictions or outputs as validated agricultural advice.
+> **Project status:** research prototype under active development. The repository includes a MobileNetV2 training/inference path, image-upload API, LangGraph agents, TF-IDF source retrieval, NASA POWER weather access, and dated user-reported follow-up triage. The classifier still requires local training and independent field-image evaluation. The knowledge base contains a small set of official/research source records; some are abstract-level only and do not authorize prescriptions. Image-based progression analysis remains outstanding. Do not treat predictions or outputs as validated agricultural advice.
 
 ## Objectives
 
@@ -17,7 +17,7 @@ An AI-driven decision-support prototype for early crop disease detection, enviro
 Leaf image + crop/context details
               |
          Vision Agent
-    disease + confidence + severity
+      class + confidence
               |
         Reasoning Agent <--- NASA POWER weather context
               |
@@ -32,7 +32,7 @@ Leaf image + crop/context details
    Worsening/uncertain? -> expert reassessment
 ```
 
-LangGraph coordinates the agents and shared workflow state. The vision model uses TensorFlow/Keras MobileNetV2; the API uses FastAPI. A transparent keyword-retrieval baseline reads curated source records from JSON. Vector retrieval is not implemented yet.
+LangGraph coordinates the agents and shared workflow state. The vision model uses TensorFlow/Keras MobileNetV2; the API uses FastAPI. Evidence retrieval ranks curated JSON source records using scikit-learn TF-IDF vectors and cosine similarity. This is sparse lexical retrieval, not a dense embedding model or a comprehensive semantic RAG system.
 
 ## Planned datasets and data boundaries
 
@@ -89,8 +89,10 @@ The project code is released under the MIT License. Dataset licences and terms a
 
 ## Evidence retrieval and recommendation safeguards
 
-The prototype includes a small local JSON knowledge base and transparent keyword retrieval. Each record carries a publisher, source URL, region, source type, and scope. General integrated-pest-management guidance is explicitly distinguished from crop/disease-specific evidence. General guidance cannot unlock a disease-specific treatment recommendation.
+The prototype includes a local JSON knowledge base and TF-IDF cosine-similarity retrieval. Each record carries a publisher, source URL, region, source type, and scope. General integrated-pest-management guidance is distinguished from crop/disease-specific evidence. General guidance cannot unlock a disease-specific treatment recommendation.
 
-The initial knowledge base contains general FAO IPM context and an ICAR-NRIIPM Haryana extension-resource index. The ICAR index is a directory of crop folders, not itself a disease-specific treatment source. Disease-specific recommendations remain blocked until the relevant publication is obtained, reviewed, and entered as a structured source record. Any treatment output requires expert review; the current treatment agent does not generate pesticide rates or chemical prescriptions.
+The current records include general FAO IPM context, an ICAR-NRIIPM Haryana extension-resource index, an ICAR article on potato late blight, and an ICAR article on tomato early blight. The NRIIPM index is a directory, not itself a disease-specific treatment source. The two disease-specific ICAR records are currently abstract-level summaries; they do not contain verified local pesticide prescriptions and are marked as not authorizing treatment. They are useful for retrieval demonstrations, not sufficient evidence for a field prescription.
 
-The retrieval layer is a transparent baseline, not semantic/vector RAG yet. It should be evaluated for relevance and expanded with verified local extension publications before being described as a comprehensive agricultural knowledge system.
+The treatment agent rechecks source provenance and exact crop/disease matching, then requires expert review. It does not generate pesticide rates or chemical prescriptions. Expand and review the knowledge base using current Punjab agricultural university/KVK/ICAR publications before describing it as locally comprehensive.
+
+The retrieval layer is sparse lexical TF-IDF, not dense semantic embeddings. Relevance must be evaluated against expert-labelled queries before it is described as a validated RAG system.
