@@ -1,4 +1,4 @@
-"""Small SQLite persistence layer for diagnosis case history."""
+"""SQLite for local development and PostgreSQL for hosted case history."""
 from __future__ import annotations
 
 import json
@@ -12,12 +12,19 @@ from typing import Any
 DEFAULT_DB_PATH = Path("data/crop_disease.db")
 
 
-def database_path() -> Path:
-    return Path(os.getenv("CROP_DISEASE_DB_PATH", str(DEFAULT_DB_PATH)))
+def _database_url() -> str | None:
+    value = os.getenv("DATABASE_URL", "").strip()
+    return value or None
 
 
-def _connect() -> sqlite3.Connection:
-    path = database_path()
+def _connect():
+    url = _database_url()
+    if url:
+        import psycopg
+        from psycopg.rows import dict_row
+        return psycopg.connect(url, row_factory=dict_row)
+
+    path = Path(os.getenv("CROP_DISEASE_DB_PATH", str(DEFAULT_DB_PATH)))
     path.parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(path, timeout=10)
     connection.row_factory = sqlite3.Row
@@ -25,22 +32,40 @@ def _connect() -> sqlite3.Connection:
 
 
 def init_database() -> None:
+    postgres = _database_url() is not None
     with _connect() as connection:
-        connection.execute("""
-            CREATE TABLE IF NOT EXISTS diagnosis_cases (
-                id TEXT PRIMARY KEY,
-                created_at TEXT NOT NULL,
-                crop TEXT,
-                disease TEXT,
-                location TEXT,
-                status TEXT NOT NULL,
-                report_json TEXT NOT NULL
+        if postgres:
+            connection.execute("""
+                CREATE TABLE IF NOT EXISTS diagnosis_cases (
+                    id TEXT PRIMARY KEY,
+                    created_at TIMESTAMPTZ NOT NULL,
+                    crop TEXT,
+                    disease TEXT,
+                    location TEXT,
+                    status TEXT NOT NULL,
+                    report_json JSONB NOT NULL
+                )
+            """)
+            connection.execute(
+                "CREATE INDEX IF NOT EXISTS idx_diagnosis_cases_created_at "
+                "ON diagnosis_cases(created_at DESC)"
             )
-        """)
-        connection.execute(
-            "CREATE INDEX IF NOT EXISTS idx_diagnosis_cases_created_at "
-            "ON diagnosis_cases(created_at DESC)"
-        )
+        else:
+            connection.execute("""
+                CREATE TABLE IF NOT EXISTS diagnosis_cases (
+                    id TEXT PRIMARY KEY,
+                    created_at TEXT NOT NULL,
+                    crop TEXT,
+                    disease TEXT,
+                    location TEXT,
+                    status TEXT NOT NULL,
+                    report_json TEXT NOT NULL
+                )
+            """)
+            connection.execute(
+                "CREATE INDEX IF NOT EXISTS idx_diagnosis_cases_created_at "
+                "ON diagnosis_cases(created_at DESC)"
+            )
 
 
 def save_case(report: dict[str, Any], *, crop: str | None = None,
@@ -56,24 +81,30 @@ def save_case(report: dict[str, Any], *, crop: str | None = None,
         "status": str(report.get("status", "unknown")),
         "report": report,
     }
+    postgres = _database_url() is not None
+    placeholder = "%s" if postgres else "?"
     with _connect() as connection:
         connection.execute(
-            """INSERT INTO diagnosis_cases
-               (id, created_at, crop, disease, location, status, report_json)
-               VALUES (?, ?, ?, ?, ?, ?, ?)""",
-            (case["id"], case["created_at"], case["crop"], case["disease"],
-             case["location"], case["status"],
-             json.dumps(report, ensure_ascii=False)),
+            f"""INSERT INTO diagnosis_cases
+                (id, created_at, crop, disease, location, status, report_json)
+                VALUES ({placeholder}, {placeholder}, {placeholder}, {placeholder},
+                        {placeholder}, {placeholder}, {placeholder})""",
+            (
+                case["id"], case["created_at"], case["crop"], case["disease"],
+                case["location"], case["status"],
+                json.dumps(report, ensure_ascii=False),
+            ),
         )
     return case
 
 
 def list_cases(limit: int = 50) -> list[dict[str, Any]]:
     init_database()
+    placeholder = "%s" if _database_url() else "?"
     with _connect() as connection:
         rows = connection.execute(
-            """SELECT id, created_at, crop, disease, location, status
-               FROM diagnosis_cases ORDER BY created_at DESC LIMIT ?""",
+            f"""SELECT id, created_at, crop, disease, location, status
+                FROM diagnosis_cases ORDER BY created_at DESC LIMIT {placeholder}""",
             (max(1, min(limit, 100)),),
         ).fetchall()
     return [dict(row) for row in rows]
@@ -81,12 +112,14 @@ def list_cases(limit: int = 50) -> list[dict[str, Any]]:
 
 def get_case(case_id: str) -> dict[str, Any] | None:
     init_database()
+    placeholder = "%s" if _database_url() else "?"
     with _connect() as connection:
         row = connection.execute(
-            "SELECT * FROM diagnosis_cases WHERE id = ?", (case_id,)
+            f"SELECT * FROM diagnosis_cases WHERE id = {placeholder}", (case_id,)
         ).fetchone()
     if row is None:
         return None
     result = dict(row)
-    result["report"] = json.loads(result.pop("report_json"))
+    report = result.pop("report_json")
+    result["report"] = report if isinstance(report, dict) else json.loads(report)
     return result
