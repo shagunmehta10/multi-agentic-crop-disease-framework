@@ -5,6 +5,8 @@ from tempfile import NamedTemporaryFile
 
 import httpx
 from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
+from pydantic import BaseModel, Field
+from crop_disease.agents.monitoring import monitoring_agent
 from crop_disease import __version__
 from crop_disease.agents.vision import _model_paths
 from crop_disease.services.weather import fetch_daily_weather
@@ -15,6 +17,13 @@ app = FastAPI(
     description="Research prototype for crop disease detection and decision support.",
     version=__version__,
 )
+
+class FollowUpRequest(BaseModel):
+    observation_date: date
+    follow_up_date: date
+    reported_trend: str = Field(..., pattern="^(improving|stable|worsening|uncertain)$")
+    notes: str | None = Field(default=None, max_length=2000)
+
 
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
 ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "image/webp"}
@@ -91,6 +100,22 @@ async def diagnose_leaf(
         if temporary_path:
             Path(temporary_path).unlink(missing_ok=True)
         await image.close()
+
+
+@app.post("/monitor/follow-up", tags=["monitoring"])
+def record_follow_up(payload: FollowUpRequest):
+    """Validate a user-reported follow-up trend; this does not compare images."""
+    result = monitoring_agent({
+        "observation_date": payload.observation_date.isoformat(),
+        "follow_up": {
+            "observed_on": payload.follow_up_date.isoformat(),
+            "reported_trend": payload.reported_trend,
+            "notes": payload.notes,
+        },
+    })
+    if result.get("status") == "follow_up_invalid":
+        raise HTTPException(status_code=422, detail=result["messages"][0])
+    return result
 
 
 @app.post("/workflow/demo", tags=["workflow"])
