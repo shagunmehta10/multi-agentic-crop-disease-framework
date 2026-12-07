@@ -59,10 +59,12 @@ def main() -> None:
     input_name = session.get_inputs()[0].name
     output_name = session.get_outputs()[0].name
 
-    # Fixed seed and raw RGB range match the API contract before preprocessing.
-    sample = np.random.default_rng(42).uniform(
+    # Training applies MobileNetV2 preprocess_input before calling the model.
+    # Match that same [-1, 1] tensor during ONNX parity validation.
+    sample_rgb = np.random.default_rng(42).uniform(
         0.0, 255.0, size=(1, 224, 224, 3)
     ).astype(np.float32)
+    sample = tf.keras.applications.mobilenet_v2.preprocess_input(sample_rgb.copy())
     keras_output = np.asarray(model(sample, training=False))
     onnx_output = np.asarray(session.run([output_name], {input_name: sample})[0])
     if keras_output.shape != onnx_output.shape:
@@ -80,7 +82,7 @@ def main() -> None:
         "source_model": args.model.name,
         "class_names": args.classes.name,
         "class_count": len(classes),
-        "input": {"name": input_name, "shape": ["batch", 224, 224, 3], "dtype": "float32", "range": [0, 255]},
+        "input": {"name": input_name, "shape": ["batch", 224, 224, 3], "dtype": "float32", "range": [-1, 1], "preprocessing": "MobileNetV2 preprocess_input applied by the API"},
         "output": {"name": output_name, "shape": ["batch", len(classes)], "meaning": "softmax scores; uncalibrated"},
         "opset": args.opset,
         "runtime": "ONNX Runtime CPUExecutionProvider",
