@@ -10,8 +10,6 @@ httpx>=0.27,<1
 # PostgreSQL driver for hosted case history
 psycopg[binary]>=3.2,<4
 
-# PostgreSQL driver for hosted case history
-
 # Image utilities (model training dependencies will be installed separately)
 Pillow>=10,<13
 numpy>=1.26,<3
