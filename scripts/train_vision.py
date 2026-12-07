@@ -121,7 +121,7 @@ def main() -> None:
     ]
 
     started_at = datetime.now(timezone.utc)
-    model.fit(
+    history = model.fit(
         train_ds,
         validation_data=validation_ds,
         epochs=args.epochs,
@@ -150,6 +150,13 @@ def main() -> None:
         json.loads(dataset_metadata_path.read_text(encoding="utf-8"))
         if dataset_metadata_path.is_file() else None
     )
+    if dataset_metadata is not None:
+        declared_classes = dataset_metadata.get("class_names")
+        if declared_classes is not None and declared_classes != class_names:
+            raise SystemExit(
+                "dataset_metadata.json class_names do not match the sorted split directories; "
+                "re-run the dataset export or correct its metadata before training."
+            )
     metrics = {
         "schema_version": "1.0",
         "model": "MobileNetV2 transfer learning; ImageNet backbone frozen",
@@ -159,7 +166,7 @@ def main() -> None:
             "seed": args.seed,
             "deterministic_ops_enabled": deterministic_ops,
             "requested_epochs": args.epochs,
-            "completed_epochs": len(model.history.history.get("loss", [])),
+            "completed_epochs": len(history.history.get("loss", [])),
             "batch_size": args.batch_size,
             "learning_rate": args.learning_rate,
             "early_stopping_patience": args.patience,
