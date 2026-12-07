@@ -1,8 +1,9 @@
+const API_BASE="https://agromultiagent.onrender.com";
 const $=s=>document.querySelector(s);const views=["home","diagnose","history"];
 function navigate(v){views.forEach(x=>$("#"+x).classList.toggle("hidden",x!==v));document.querySelectorAll(".nav").forEach(b=>b.classList.toggle("active",b.dataset.view===v));$("#heading").textContent=({home:"A clearer view of crop health.",diagnose:"New crop diagnosis",history:"Case history"})[v];if(v==="history")loadCases();}
 document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.view)));document.querySelectorAll("[data-open]").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.open)));
 const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-async function request(path,opts){const r=await fetch(path,opts);const d=await r.json().catch(()=>({detail:"Unexpected server response"}));if(!r.ok)throw Error(d.detail||"Request failed");return d;}
+async function request(path,opts){const r=await fetch(API_BASE+path,opts);const d=await r.json().catch(()=>({detail:"Unexpected server response"}));if(!r.ok)throw Error(d.detail||"Request failed");return d;}
 function record(c){return '<article class="record"><div><strong>'+esc(c.crop||"Crop not specified")+(c.disease?" · "+esc(c.disease):"")+'</strong><small>'+esc(new Date(c.created_at).toLocaleString())+' · Case '+esc(c.id.slice(0,8))+'</small></div><span class="status">'+esc(c.status)+'</span></article>';}
 async function loadCases(){try{const d=await request("/cases?limit=50");const a=d.items||[];$("#case-count").textContent=a.length;$("#recent").innerHTML=a.length?a.slice(0,4).map(record).join(""):'<div class="empty">No saved cases yet. Start a diagnosis to create your first record.</div>';$("#all-records").innerHTML=a.length?a.map(record).join(""):'<div class="empty">No diagnosis history yet.</div>';}catch(e){$("#recent").innerHTML=$("#all-records").innerHTML='<div class="error">'+esc(e.message)+'</div>';}}
 $("#refresh").addEventListener("click",loadCases);
