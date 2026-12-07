@@ -79,3 +79,14 @@ Set \`CROP_DISEASE_MODEL_PATH\` and optionally \`CROP_DISEASE_CLASS_NAMES_PATH\`
 ## Experiment tracking
 
 Every training run writes a unique JSON manifest under `models/experiments/`. The manifest includes a UUID run ID, UTC creation time, optional source revision (`GITHUB_SHA` or `GIT_COMMIT`), dataset inventory fingerprint, metadata checksum, class order, training parameters, runtime versions, and SHA-256 checksums/sizes for the model, class list, history, plot and metrics report. The evaluation JSON links to the manifest by run ID. Preserve the complete `models/` output directory when archiving an experiment. A manifest proves recorded file identity, not dataset authenticity or scientific validity.
+
+
+## Lightweight ONNX inference export
+
+TensorFlow/Keras remains the training and local-development format. For a small hosted API instance, export the trained model to ONNX so production inference can use ONNX Runtime without installing the full TensorFlow runtime. Install the export tools locally with `pip install tf2onnx onnxruntime`, then run:
+
+```powershell
+python scripts/export_onnx.py --model .\models\plant_disease_mobilenetv2.keras --classes .\models\class_names.json --output .\models\plant_disease_mobilenetv2.onnx
+```
+
+The exporter validates output dimensions and compares ONNX Runtime output with Keras output on a deterministic input. The maximum absolute difference is recorded in `models/onnx_export_metadata.json`. Upload the ONNX model and class-name file to the configured hosted artifact location. The API prefers ONNX when `CROP_DISEASE_ONNX_MODEL_PATH` exists; otherwise it retains the TensorFlow/Keras local inference path. Both paths use 224 × 224 RGB input and MobileNetV2 preprocessing to [-1, 1].
