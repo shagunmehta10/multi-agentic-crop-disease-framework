@@ -3,7 +3,7 @@ from io import BytesIO
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from crop_disease.api import app
+from crop_disease.api import app, _validate_image_bytes
 
 client = TestClient(app)
 
@@ -127,3 +127,44 @@ def test_monitor_rejects_image_with_invalid_declared_format():
         },
     )
     assert response.status_code == 415
+
+
+def test_monitor_rejects_mime_extension_mismatch_for_any_upload():
+    response = client.post(
+        "/monitor/compare-aligned-masks",
+        files={
+            "baseline_image": ("baseline.png", _png_bytes(), "image/png"),
+            "follow_up_image": ("followup.png", _png_bytes(), "image/png"),
+            "baseline_mask": ("mask.jpg", _png_bytes(), "image/jpeg"),
+            "follow_up_mask": ("followup-mask.png", _png_bytes(), "image/png"),
+        },
+        data={
+            "baseline_date": "2026-01-01",
+            "follow_up_date": "2026-01-02",
+            "sequence_id": "wheat-001",
+            "alignment_confirmed": "true",
+        },
+    )
+    assert response.status_code == 415
+
+
+def test_image_validator_returns_dimensions_for_valid_image():
+    assert _validate_image_bytes(_png_bytes(), "leaf.png", "image/png") == (32, 32)
+
+
+def test_image_validator_rejects_mime_and_extension_disagreement():
+    from fastapi import HTTPException
+    import pytest
+
+    with pytest.raises(HTTPException) as error:
+        _validate_image_bytes(_png_bytes(), "leaf.png", "image/jpeg")
+    assert error.value.status_code == 415
+
+
+def test_image_validator_rejects_corrupt_bytes():
+    from fastapi import HTTPException
+    import pytest
+
+    with pytest.raises(HTTPException) as error:
+        _validate_image_bytes(b"not an image", "leaf.png", "image/png")
+    assert error.value.status_code == 400
