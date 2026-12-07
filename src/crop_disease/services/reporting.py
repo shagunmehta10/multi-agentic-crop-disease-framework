@@ -1,0 +1,140 @@
+"""Build a stable, traceable case report from the shared workflow state."""
+from __future__ import annotations
+
+from typing import Any
+from urllib.parse import urlparse
+
+from crop_disease.services.retrieval import validate_document
+
+REPORT_SCHEMA_VERSION = "1.0"
+
+
+def _safe_source_record(item: dict[str, Any]) -> dict[str, Any] | None:
+    """Expose citation metadata only; never copy arbitrary retrieved source text."""
+    if not validate_document(item):
+        return None
+    url = str(item["url"])
+    parsed = urlparse(url)
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        return None
+    record: dict[str, Any] = {
+        "id": item["id"],
+        "title": item["title"],
+        "publisher": item["publisher"],
+        "url": url,
+        "scope": item["scope"],
+    }
+    for field in ("region", "source_type", "retrieval_method"):
+        value = item.get(field)
+        if isinstance(value, str) and value.strip():
+            record[field] = value.strip()
+    score = item.get("retrieval_score")
+    if isinstance(score, (int, float)) and not isinstance(score, bool):
+        record["retrieval_score"] = float(score)
+    if item.get("scope") == "crop_disease":
+        record["matches_predicted_crop_and_disease"] = bool(
+            item.get("crop") and item.get("disease")
+        )
+        record["treatment_authorized_by_record"] = item.get("treatment_authorization") is True
+        record["review_status"] = item.get("review_status", "not_specified")
+    return record
+
+
+def build_case_report(state: dict[str, Any]) -> dict[str, Any]:
+    """Create a JSON-safe report without turning model outputs into diagnoses."""
+    diagnosis = state.get("diagnosis")
+    diagnosis_report = None
+    if isinstance(diagnosis, dict):
+        diagnosis_report = {
+            key: diagnosis[key]
+            for key in (
+                "class_name", "crop", "disease", "confidence",
+                "score_interpretation", "model", "dataset",
+            )
+            if key in diagnosis
+        }
+        diagnosis_report["interpretation"] = (
+            "Research model prediction only; not a confirmed diagnosis."
+        )
+
+    source_records: list[dict[str, Any]] = []
+    seen_ids: set[str] = set()
+    for item in state.get("retrieved_evidence") or []:
+        if not isinstance(item, dict):
+            continue
+        safe = _safe_source_record(item)
+        if safe is None or safe["id"] in seen_ids:
+            continue
+        seen_ids.add(safe["id"])
+        source_records.append(safe)
+
+    plan = state.get("treatment_plan")
+    treatment_report = None
+    if isinstance(plan, dict):
+        treatment_report = {
+            "status": plan.get("status", "not_specified"),
+            "requires_expert_review": bool(plan.get("requires_expert_review", True)),
+            "reason": plan.get("reason"),
+            "source_count": plan.get("source_count", 0),
+            "chemical_dosages_generated": bool(plan.get("chemical_dosages_generated", False)),
+        }
+
+    weather = state.get("weather_context")
+    weather_report = {
+        "available": bool(weather),
+        "interpretation": (
+            "Environmental context only; does not establish disease causation."
+        ),
+    }
+    if isinstance(weather, dict):
+        for key in ("latitude", "longitude", "start_date", "end_date", "parameters"):
+            if key in weather and isinstance(weather[key], (str, int, float, list, dict)):
+                weather_report[key] = weather[key]
+
+    follow_up = state.get("follow_up")
+    follow_up_report = None
+    if isinstance(follow_up, dict):
+        follow_up_report = {
+            key: follow_up[key]
+            for key in ("observed_on", "validated_date", "reported_trend")
+            if key in follow_up
+        }
+        follow_up_report["source"] = "user_reported"
+        follow_up_report["interpretation"] = (
+            "Not an automated image comparison or validated disease-progression score."
+        )
+
+    return {
+        "schema_version": REPORT_SCHEMA_VERSION,
+        "status": state.get("status", "unknown"),
+        "diagnosis": diagnosis_report,
+        "reasoning": state.get("reasoning_summary"),
+        "evidence": {
+            "status": state.get("evidence_status", "not_evaluated"),
+            "source_count": len(source_records),
+            "sources": source_records,
+            "scope_note": (
+                "Retrieved records are references, not endorsements. Only exact, "
+                "reviewed crop/disease records can pass the treatment evidence gate."
+            ),
+        },
+        "weather": weather_report,
+        "treatment": treatment_report,
+        "follow_up": follow_up_report,
+        "messages": [
+            str(message) for message in (state.get("messages") or [])
+            if isinstance(message, str)
+        ],
+        "limitations": [
+            "Model predictions are not expert-confirmed diagnoses.",
+            "Softmax scores are uncalibrated unless a separate calibration study establishes otherwise.",
+            "Retrieved sources require regional and current applicability review.",
+            "Weather association does not establish disease causation.",
+            "Mask-area change alone does not establish disease severity or treatment effectiveness.",
+        ],
+    }
+
+
+def reporting_agent(state: dict[str, Any]) -> dict[str, Any]:
+    """LangGraph terminal node that attaches a structured case report."""
+    return {"case_report": build_case_report(state)}
