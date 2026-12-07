@@ -108,3 +108,8 @@ The current records include general FAO IPM context, an ICAR-NRIIPM Haryana exte
 The treatment agent rechecks source provenance and exact crop/disease matching, then requires expert review. It does not generate pesticide rates or chemical prescriptions. Expand and review the knowledge base using current Punjab agricultural university/KVK/ICAR publications before describing it as locally comprehensive.
 
 The retrieval layer is sparse lexical TF-IDF, not dense semantic embeddings. Relevance must be evaluated against expert-labelled queries before it is described as a validated RAG system.
+
+
+## PlantDoc external evaluation
+
+The PlantDoc evaluation pipeline is implemented at `scripts/evaluate_plantdoc.py` with dependency-light metric and data-validation logic in `crop_disease.services.plantdoc_evaluation`. It requires a trained MobileNetV2 model, the exact training class-name order, and an explicitly reviewed mapping from PlantDoc source labels to model classes. It reports per-class precision/recall/F1, supported-class macro-F1, weighted metrics, confusion matrix, exclusions, and input checksums. See [docs/plantdoc-evaluation.md](docs/plantdoc-evaluation.md). The standard CI tests use synthetic fixtures; they do not download PlantDoc, train a model, or establish external-domain accuracy.
