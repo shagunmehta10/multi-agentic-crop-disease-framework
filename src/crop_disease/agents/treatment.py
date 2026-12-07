@@ -34,6 +34,7 @@ def treatment_agent(state: CropWorkflowState) -> CropWorkflowState:
             "status": "treatment_blocked",
             "treatment_plan": {
                 "draft": None,
+                "status": "treatment_blocked",
                 "requires_expert_review": True,
                 "reason": reason,
                 "general_guidance_only": True,
@@ -48,6 +49,7 @@ def treatment_agent(state: CropWorkflowState) -> CropWorkflowState:
         "status": "treatment_requires_review",
         "treatment_plan": {
             "draft": None,
+            "status": "treatment_requires_review",
             "requires_expert_review": True,
             "source_count": len(specific),
             "sources": [
