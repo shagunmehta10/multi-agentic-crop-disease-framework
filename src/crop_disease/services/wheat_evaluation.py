@@ -9,6 +9,9 @@ import csv
 from collections import defaultdict
 from datetime import date
 from pathlib import Path
+from io import BytesIO
+
+import numpy as np
 
 from PIL import Image, UnidentifiedImageError
 
@@ -18,6 +21,38 @@ REQUIRED_COLUMNS = {
     "sequence_id", "observation_date", "image_path", "mask_path",
     "alignment_confirmed",
 }
+
+
+BINARY_MASK_ENCODING = "binary_0_255"
+ETH_MASK_ENCODING = "eth_sympathique_6class_scaled_0_255"
+
+
+def _normalize_mask(path: Path, encoding: str) -> bytes:
+    """Decode supported source mask encodings into a binary symptom mask."""
+    try:
+        with Image.open(path) as source:
+            source.load()
+            values = np.asarray(source.convert("L"), dtype=np.float32)
+    except (UnidentifiedImageError, OSError) as exc:
+        raise ValueError("unreadable_image_or_mask") from exc
+
+    if encoding == BINARY_MASK_ENCODING:
+        if not np.isin(values, (0, 255)).all():
+            raise ValueError("mask_not_binary_0_255")
+        binary = values > 0
+    elif encoding == ETH_MASK_ENCODING:
+        if values.size == 0 or values.min() < 0 or values.max() > 255:
+            raise ValueError("invalid_eth_mask_intensity_range")
+        class_ids = np.rint(values / (255.0 / 6.0)).astype(np.uint8)
+        # Count segmentation classes 1-4; exclude background and point classes 5-6.
+        binary = np.isin(class_ids, (1, 2, 3, 4))
+    else:
+        raise ValueError(f"unsupported_mask_encoding:{encoding}")
+
+    normalized = Image.fromarray(binary.astype(np.uint8) * 255, mode="L")
+    output = BytesIO()
+    normalized.save(output, format="PNG")
+    return output.getvalue()
 
 
 def _read_dimensions(path: Path, *, binary_mask: bool = False) -> tuple[int, int]:
@@ -65,7 +100,11 @@ def _load_row(row: dict, manifest_dir: Path, row_number: int) -> dict:
         raise ValueError("image_or_mask_file_missing")
 
     image_size = _read_dimensions(image_path)
-    mask_size = _read_dimensions(mask_path, binary_mask=True)
+    encoding = (row.get("mask_encoding") or BINARY_MASK_ENCODING).strip()
+    if encoding not in {BINARY_MASK_ENCODING, ETH_MASK_ENCODING}:
+        raise ValueError(f"unsupported_mask_encoding:{encoding}")
+    _normalize_mask(mask_path, encoding)
+    mask_size = _read_dimensions(mask_path)
     if image_size != mask_size:
         raise ValueError("image_mask_dimensions_differ")
 
@@ -76,6 +115,7 @@ def _load_row(row: dict, manifest_dir: Path, row_number: int) -> dict:
         "image_path": image_path,
         "mask_path": mask_path,
         "dimensions": image_size,
+        "mask_encoding": encoding,
     }
 
 
@@ -135,8 +175,8 @@ def evaluate_wheat_manifest(manifest_path: str | Path) -> dict:
             result = compare_aligned_leaf_masks(
                 baseline_image=baseline["image_path"].read_bytes(),
                 follow_up_image=follow_up["image_path"].read_bytes(),
-                baseline_mask=baseline["mask_path"].read_bytes(),
-                follow_up_mask=follow_up["mask_path"].read_bytes(),
+                baseline_mask=_normalize_mask(baseline["mask_path"], baseline["mask_encoding"]),
+                follow_up_mask=_normalize_mask(follow_up["mask_path"], follow_up["mask_encoding"]),
                 baseline_date=baseline["observation_date"].isoformat(),
                 follow_up_date=follow_up["observation_date"].isoformat(),
                 sequence_id=sequence_id,
@@ -165,7 +205,8 @@ def evaluate_wheat_manifest(manifest_path: str | Path) -> dict:
         "excluded_sequences": excluded_sequences,
         "limitations": [
             "Alignment confirmation is supplied by the dataset curator and is not independently verified.",
-            "The workflow validates metadata, file readability, dimensions, and binary mask encoding; it does not validate segmentation quality.",
+            "The workflow validates metadata, file readability, dimensions, and declared mask encoding; it does not validate segmentation quality.",
+            "ETH six-class masks are quantized to the nearest 255/6 intensity class; classes 1-4 are counted and point classes 5-6 are excluded. Interpolated boundary pixels may be assigned to the nearest class.",
             "Mask-area differences are measurements only, not validated disease severity, disease progression, or treatment effectiveness.",
             "Only adjacent dated observations within the same sequence are compared.",
         ],
