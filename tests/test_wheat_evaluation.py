@@ -154,3 +154,21 @@ def test_manifest_evaluation_uses_declared_eth_mask_encoding(tmp_path):
     measurements = result["comparisons"][0]["measurement"]["mask_measurements"]
     assert measurements["baseline_mask_area_percent"] == 12.5
     assert measurements["follow_up_mask_area_percent"] == 25.0
+
+
+def test_eth_mask_rejects_intensities_far_from_expected_class_levels(tmp_path):
+    import numpy as np
+    from PIL import Image
+    from crop_disease.services.wheat_evaluation import (
+        ETH_MASK_ENCODING,
+        _normalize_mask,
+    )
+
+    path = tmp_path / "ambiguous_eth_mask.png"
+    Image.fromarray(np.full((2, 2), 100, dtype=np.uint8), mode="L").save(path)
+    try:
+        _normalize_mask(path, ETH_MASK_ENCODING)
+    except ValueError as exc:
+        assert "far_from_expected_class_levels" in str(exc)
+    else:
+        raise AssertionError("Expected ambiguous class intensity to be rejected")
