@@ -10,6 +10,9 @@ from __future__ import annotations
 import json
 import os
 from functools import lru_cache
+from tempfile import NamedTemporaryFile
+
+import httpx
 from pathlib import Path
 
 import numpy as np
@@ -21,14 +24,57 @@ DEFAULT_ONNX_MODEL_PATH = Path("models/plant_disease_mobilenetv2.onnx")
 CONFIDENCE_THRESHOLD = 0.55
 
 
+def _model_cache_dir() -> Path:
+    return Path(os.getenv("CROP_DISEASE_MODEL_CACHE_DIR", "/tmp/agromultiagent-models"))
+
+
 def _model_paths() -> tuple[Path, Path]:
     model_path = Path(os.getenv("CROP_DISEASE_MODEL_PATH", str(DEFAULT_MODEL_PATH)))
-    class_path = Path(os.getenv("CROP_DISEASE_CLASS_NAMES_PATH", str(model_path.parent / "class_names.json")))
+    default_class_path = (
+        _model_cache_dir() / "class_names.json"
+        if os.getenv("CROP_DISEASE_MODEL_BASE_URL")
+        else model_path.parent / "class_names.json"
+    )
+    class_path = Path(os.getenv("CROP_DISEASE_CLASS_NAMES_PATH", str(default_class_path)))
     return model_path, class_path
 
 
 def _onnx_model_path() -> Path:
-    return Path(os.getenv("CROP_DISEASE_ONNX_MODEL_PATH", str(DEFAULT_ONNX_MODEL_PATH)))
+    default_path = (
+        _model_cache_dir() / "plant_disease_mobilenetv2.onnx"
+        if os.getenv("CROP_DISEASE_MODEL_BASE_URL")
+        else DEFAULT_ONNX_MODEL_PATH
+    )
+    return Path(os.getenv("CROP_DISEASE_ONNX_MODEL_PATH", str(default_path)))
+
+
+def _download_model_artifacts() -> None:
+    """Download the public, versioned model artifacts once per Render instance."""
+    base_url = os.getenv("CROP_DISEASE_MODEL_BASE_URL", "").strip().rstrip("/")
+    if not base_url:
+        return
+
+    onnx_path = _onnx_model_path()
+    _, class_path = _model_paths()
+    artifacts = (
+        (f"{base_url}/plant_disease_mobilenetv2.onnx", onnx_path, 100 * 1024 * 1024),
+        (f"{base_url}/class_names.json", class_path, 1024 * 1024),
+    )
+    onnx_path.parent.mkdir(parents=True, exist_ok=True)
+    class_path.parent.mkdir(parents=True, exist_ok=True)
+
+    with httpx.Client(timeout=httpx.Timeout(90.0, connect=15.0), follow_redirects=True) as client:
+        for url, target, max_bytes in artifacts:
+            if target.is_file() and target.stat().st_size > 0:
+                continue
+            response = client.get(url)
+            response.raise_for_status()
+            if not response.content or len(response.content) > max_bytes:
+                raise ValueError(f"Downloaded model artifact has an invalid size: {target.name}")
+            with NamedTemporaryFile(dir=target.parent, prefix=f".{target.name}.", delete=False) as temp:
+                temp.write(response.content)
+                temporary = Path(temp.name)
+            temporary.replace(target)
 
 
 def _split_class_name(label: str) -> tuple[str, str]:
@@ -128,6 +174,14 @@ def vision_agent(state: CropWorkflowState) -> CropWorkflowState:
     image_path = state.get("image_path")
     if not image_path:
         return {"status": "awaiting_image", "messages": ["Upload a leaf image to begin diagnosis."]}
+
+    try:
+        _download_model_artifacts()
+    except Exception as exc:
+        return {
+            "status": "vision_model_download_failed",
+            "messages": [f"Unable to download the configured vision model artifacts: {type(exc).__name__}."],
+        }
 
     model_path, class_path = _model_paths()
     onnx_path = _onnx_model_path()
