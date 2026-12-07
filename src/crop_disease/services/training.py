@@ -52,14 +52,19 @@ def validate_split_directories(data_root: str | Path) -> dict[str, Any]:
 
 
 def dataset_inventory_sha256(data_root: str | Path) -> str:
-    """Hash stable relative paths and byte sizes, not image contents."""
+    """Hash every image byte plus its relative path for an exact dataset fingerprint."""
     root = Path(data_root).resolve(strict=True)
     entries = []
     for path in sorted(root.rglob("*")):
         if path.is_file() and path.suffix.lower() in IMAGE_SUFFIXES:
+            digest = hashlib.sha256()
+            with path.open("rb") as stream:
+                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                    digest.update(chunk)
             entries.append({
                 "path": path.relative_to(root).as_posix(),
                 "size_bytes": path.stat().st_size,
+                "sha256": digest.hexdigest(),
             })
     if not entries:
         raise ValueError("dataset_contains_no_supported_images")
