@@ -130,3 +130,21 @@ def test_rejects_empty_evaluable_subset(tmp_path):
             mapping={"Tomato___Early_blight": "tomato_blight"},
             class_names=["tomato_blight"], model=FakeModel([]),
         )
+
+
+def test_rejects_parent_directory_image_reference_even_if_basename_exists(tmp_path):
+    root = _fixture(tmp_path)
+    outside = tmp_path.parent / "escape.jpg"
+    Image.new("RGB", (12, 10), (1, 2, 3)).save(outside)
+    (root / "plant_diseases" / "images" / "escape.jpg").write_bytes(outside.read_bytes())
+    records, id_to_name, _ = load_coco_records(root)
+    records = [{
+        "image": {"id": 77, "file_name": "../escape.jpg"},
+        "category_ids": {10},
+    }]
+    result = evaluate_plantdoc_records(
+        root=root, records=records, id_to_name=id_to_name,
+        mapping={"Tomato___Early_blight": "tomato_blight"},
+        class_names=["tomato_blight"], model=FakeModel([[1.0]]),
+    )
+    assert result["evaluated_images"] == 0
