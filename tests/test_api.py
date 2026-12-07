@@ -71,3 +71,13 @@ def test_diagnose_rejects_file_over_limit(monkeypatch):
         files={"image": ("leaf.png", _png_bytes(), "image/png")},
     )
     assert response.status_code == 413
+
+
+def test_workflow_demo_returns_structured_case_report():
+    response = client.post("/workflow/demo")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["status"] == "awaiting_image"
+    assert payload["case_report"]["schema_version"] == "1.0"
+    assert payload["case_report"]["diagnosis"] is None
+    assert payload["case_report"]["limitations"]
