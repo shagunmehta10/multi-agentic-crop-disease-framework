@@ -200,6 +200,7 @@ def main() -> None:
             "class_names": class_file.name,
             "class_names_sha256": sha256_file(class_file),
             "training_history": history_file.name,
+            "training_history_sha256": sha256_file(history_file),
         },
         "limitations": [
             "PlantVillage contains controlled images; test metrics do not establish field performance.",
