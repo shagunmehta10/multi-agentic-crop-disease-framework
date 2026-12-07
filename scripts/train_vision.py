@@ -11,6 +11,9 @@ from pathlib import Path
 
 import numpy as np
 import tensorflow as tf
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
 from sklearn.metrics import classification_report, confusion_matrix
 
 from crop_disease.services.training import dataset_inventory_sha256, validate_split_directories
@@ -132,6 +135,7 @@ def main() -> None:
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     history_file = args.output.parent / "training_history.csv"
+    plot_file = args.output.parent / "training_curves.png"
     callbacks = [
         tf.keras.callbacks.EarlyStopping(
             monitor="val_loss", patience=args.patience, restore_best_weights=True
@@ -153,6 +157,23 @@ def main() -> None:
         epochs=args.epochs,
         callbacks=callbacks,
     )
+
+    # Save the learning curves as a standalone, reproducible visual artifact.
+    epochs_completed = range(1, len(history.history.get("loss", [])) + 1)
+    figure, axes = plt.subplots(1, 2, figsize=(12, 4))
+    axes[0].plot(epochs_completed, history.history.get("loss", []), label="Training")
+    axes[0].plot(epochs_completed, history.history.get("val_loss", []), label="Validation")
+    axes[0].set_title("Loss")
+    axes[0].set_xlabel("Epoch")
+    axes[0].legend()
+    axes[1].plot(epochs_completed, history.history.get("accuracy", []), label="Training")
+    axes[1].plot(epochs_completed, history.history.get("val_accuracy", []), label="Validation")
+    axes[1].set_title("Accuracy")
+    axes[1].set_xlabel("Epoch")
+    axes[1].legend()
+    figure.tight_layout()
+    figure.savefig(plot_file, dpi=160)
+    plt.close(figure)
 
     best_model = tf.keras.models.load_model(args.output)
     test_loss, test_accuracy = best_model.evaluate(test_ds, verbose=1)
@@ -215,6 +236,8 @@ def main() -> None:
             "class_names_sha256": sha256_file(class_file),
             "training_history": history_file.name,
             "training_history_sha256": sha256_file(history_file),
+            "training_curves": plot_file.name,
+            "training_curves_sha256": sha256_file(plot_file),
         },
         "limitations": [
             "PlantVillage contains controlled images; test metrics do not establish field performance.",
@@ -228,6 +251,7 @@ def main() -> None:
     print(f"Saved model: {args.output.resolve()}")
     print(f"Saved classes: {class_file.resolve()}")
     print(f"Saved training history: {history_file.resolve()}")
+    print(f"Saved training curves: {plot_file.resolve()}")
     print(f"Saved metrics: {metrics_file.resolve()}")
     print(f"PlantVillage test accuracy: {test_accuracy:.4f} (controlled dataset only)")
 
