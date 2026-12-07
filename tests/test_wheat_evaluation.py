@@ -118,3 +118,39 @@ def test_excludes_adjacent_pair_when_observation_dimensions_differ(tmp_path):
     result = evaluate_wheat_manifest(_manifest(tmp_path, [first, second]))
     assert result["metadata"]["paired_comparisons"] == 0
     assert result["excluded_sequences"][0]["reason"] == "dimensions_differ_between_adjacent_observations"
+
+
+def test_eth_six_class_mask_counts_segmentation_classes_and_excludes_point_classes(tmp_path):
+    import numpy as np
+    from PIL import Image
+    from crop_disease.services.wheat_evaluation import (
+        ETH_MASK_ENCODING,
+        _normalize_mask,
+    )
+    from io import BytesIO
+
+    levels = np.rint(np.arange(7) * (255.0 / 6.0)).astype(np.uint8)
+    source = Image.fromarray(levels.reshape(1, 7), mode="L")
+    path = tmp_path / "eth_mask.png"
+    source.save(path)
+    normalized = Image.open(BytesIO(_normalize_mask(path, ETH_MASK_ENCODING)))
+    values = np.asarray(normalized)
+    assert values.tolist() == [[0, 255, 255, 255, 255, 0, 0]]
+
+
+def test_manifest_evaluation_uses_declared_eth_mask_encoding(tmp_path):
+    import numpy as np
+    from PIL import Image
+
+    base = _observation(tmp_path, "eth-base", 1)
+    follow = _observation(tmp_path, "eth-follow", 4)
+    for row, classes in ((base, [0] * 56 + [1] * 8), (follow, [0] * 48 + [1] * 16)):
+        row["mask_encoding"] = "eth_sympathique_6class_scaled_0_255"
+        mask = np.asarray(classes, dtype=np.float32).reshape(8, 8)
+        encoded = np.rint(mask * (255.0 / 6.0)).astype(np.uint8)
+        Image.fromarray(encoded, mode="L").save(tmp_path / row["mask_path"])
+    result = evaluate_wheat_manifest(_manifest(tmp_path, [base, follow]))
+    assert result["metadata"]["paired_comparisons"] == 1
+    measurements = result["comparisons"][0]["measurement"]["mask_measurements"]
+    assert measurements["baseline_mask_area_percent"] == 12.5
+    assert measurements["follow_up_mask_area_percent"] == 25.0
