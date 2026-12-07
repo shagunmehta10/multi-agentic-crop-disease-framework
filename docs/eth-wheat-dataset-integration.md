@@ -19,7 +19,7 @@ First inspect the downloaded dataset and identify the directory that contains th
 From the project root:
 
 ```powershell
-python scripts/build_eth_wheat_manifest.py --raw-root "D:\datasets\eth-wheat\raw" --aligned-mask-root "D:\datasets\eth-wheat\processed\aligned-masks" --manifest "D:\\datasets\\eth-wheat\\manifest.csv"
+python scripts/build_eth_wheat_manifest.py --raw-root "D:\datasets\eth-wheat\raw" --aligned-mask-root "D:\datasets\eth-wheat\processed\aligned-masks" --manifest "D:\datasets\eth-wheat\\manifest.csv"
 ```
 
 The manifest must be stored inside the common dataset root so all image and mask paths remain relative to that root. This is required by the evaluator, which rejects paths escaping the manifest directory. The command matches masks to images only by exact filename stem, rejects missing or ambiguous matches, derives dates from the documented YYYY/YYYYMMDD directory structure, and writes an inventory JSON beside the manifest. The directory names above are examples; replace them with the actual directories in the downloaded release.
