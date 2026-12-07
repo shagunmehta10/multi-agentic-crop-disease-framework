@@ -111,7 +111,8 @@ def test_aligned_mask_comparison_endpoint_rejects_malformed_upload():
             "alignment_confirmed": "true",
         },
     )
-    assert response.status_code == 422
+    # Malformed image bytes are rejected as a bad request before mask comparison.
+    assert response.status_code == 400
 
 
 def test_aligned_mask_comparison_endpoint_rejects_mismatched_dimensions():
