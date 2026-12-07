@@ -31,6 +31,8 @@ async def reasoning_agent(state: CropWorkflowState) -> CropWorkflowState:
         and str(item.get("crop", "")).casefold() == str(crop).casefold()
         and str(item.get("disease", "")).casefold() == str(disease).casefold()
         and item.get("url") and item.get("publisher")
+        and item.get("treatment_authorization") is True
+        and item.get("review_status") == "reviewed_full_text"
     ]
     general = [item for item in evidence if item.get("scope") == "general"]
 
