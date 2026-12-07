@@ -224,3 +224,56 @@ def test_diagnose_uses_server_timestamp_when_client_timestamp_missing(monkeypatc
     observation = response.json()["case_report"]["observation"]
     assert observation["observed_at"]
     assert observation["observation_date"]
+
+
+def test_case_follow_up_requires_retention_consent(monkeypatch, tmp_path):
+    monkeypatch.setenv("CROP_DISEASE_DB_PATH", str(tmp_path / "cases.sqlite3"))
+    monkeypatch.setenv("CROP_DISEASE_MODEL_PATH", str(tmp_path / "missing.keras"))
+    monkeypatch.setenv("CROP_DISEASE_CLASS_NAMES_PATH", str(tmp_path / "missing.json"))
+    first = client.post(
+        "/diagnose",
+        files={"image": ("leaf.png", _png_bytes(), "image/png")},
+        data={"retain_images": "true"},
+    )
+    assert first.status_code == 200
+    case_id = first.json()["case_id"]
+    denied = client.post(
+        f"/cases/{case_id}/follow-up",
+        files={"image": ("follow-up.png", _png_bytes(), "image/png")},
+        data={"retain_images": "false"},
+    )
+    assert denied.status_code == 400
+
+
+def test_case_follow_up_saves_private_linked_image(monkeypatch, tmp_path):
+    monkeypatch.setenv("CROP_DISEASE_DB_PATH", str(tmp_path / "cases.sqlite3"))
+    monkeypatch.setenv("CROP_DISEASE_MODEL_PATH", str(tmp_path / "missing.keras"))
+    monkeypatch.setenv("CROP_DISEASE_CLASS_NAMES_PATH", str(tmp_path / "missing.json"))
+    first = client.post(
+        "/diagnose",
+        files={"image": ("leaf.png", _png_bytes(), "image/png")},
+        data={
+            "retain_images": "true",
+            "observed_at": "2026-12-07T10:00:00+05:30",
+            "timezone": "Asia/Kolkata",
+        },
+    )
+    assert first.status_code == 200
+    payload = first.json()
+    assert payload["image_retention_enabled"] is True
+    assert payload["baseline_observation_id"]
+    case_id = payload["case_id"]
+    follow = client.post(
+        f"/cases/{case_id}/follow-up",
+        files={"image": ("follow-up.png", _png_bytes(), "image/png")},
+        data={
+            "retain_images": "true",
+            "observed_at": "2026-12-10T10:00:00+05:30",
+            "timezone": "Asia/Kolkata",
+        },
+    )
+    assert follow.status_code == 200
+    assert follow.json()["comparison"]["status"] == "stored_pending_visual_review"
+    observations = client.get(f"/cases/{case_id}/observations")
+    assert observations.status_code == 200
+    assert [item["observation_type"] for item in observations.json()["items"]] == ["baseline", "follow_up"]
