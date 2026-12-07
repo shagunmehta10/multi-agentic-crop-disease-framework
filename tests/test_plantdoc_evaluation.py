@@ -124,6 +124,9 @@ def test_rejects_empty_evaluable_subset(tmp_path):
     records, id_to_name, _ = load_coco_records(root)
     with pytest.raises(ValueError, match="no_evaluable_plantdoc_images"):
         evaluate_plantdoc_records(
-            root=root, records=records, id_to_name=id_to_name,
-            mapping={}, class_names=["tomato_blight"], model=FakeModel([]),
+            root=root,
+            records=[{"image": {"id": 99, "file_name": "unused.jpg"}, "category_ids": set()}],
+            id_to_name=id_to_name,
+            mapping={"Tomato___Early_blight": "tomato_blight"},
+            class_names=["tomato_blight"], model=FakeModel([]),
         )
