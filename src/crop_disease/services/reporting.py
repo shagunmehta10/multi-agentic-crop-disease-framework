@@ -113,8 +113,37 @@ def build_case_report(state: dict[str, Any]) -> dict[str, Any]:
             "Not an automated image comparison or validated disease-progression score."
         )
 
+    observation = {
+        "observed_at": state.get("observed_at"),
+        "observation_date": state.get("observation_date"),
+        "timezone": state.get("timezone"),
+        "latitude": state.get("latitude"),
+        "longitude": state.get("longitude"),
+        "altitude_m": state.get("altitude"),
+        "location_accuracy_m": state.get("location_accuracy_m"),
+    }
+    observation = {key: value for key, value in observation.items() if value is not None}
+    observation_date = state.get("observation_date")
+    monitoring_plan = None
+    if observation_date:
+        from datetime import date, timedelta
+        baseline = date.fromisoformat(observation_date)
+        monitoring_plan = {
+            "window_days": 7,
+            "start_date": baseline.isoformat(),
+            "end_date": (baseline + timedelta(days=7)).isoformat(),
+            "description": "Seven-day observation window. Re-photograph the same plant and leaf area around Day 3 and Day 7. A new image is required at each checkpoint; this plan does not infer future disease change.",
+            "checkpoints": [
+                {"day": 3, "label": "Early check", "date": (baseline + timedelta(days=3)).isoformat(), "action": "Upload a new photo of the same leaf/plant under similar lighting. Compare visible affected area and consult an expert if symptoms worsen."},
+                {"day": 7, "label": "Reassessment", "date": (baseline + timedelta(days=7)).isoformat(), "action": "Upload another comparable photo. Review whether symptoms are stable, improving or worsening; seek local agricultural advice before treatment."},
+            ],
+            "status": "awaiting_follow_up_image",
+        }
+
     return {
         "schema_version": REPORT_SCHEMA_VERSION,
+        "observation": observation,
+        "monitoring_plan": monitoring_plan,
         "status": state.get("status", "unknown"),
         "diagnosis": diagnosis_report,
         "reasoning": state.get("reasoning_summary"),
