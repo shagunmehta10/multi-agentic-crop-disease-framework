@@ -81,7 +81,7 @@ def retrieve_evidence(
 
         vectorizer = TfidfVectorizer(
             lowercase=True,
-            token_pattern=r"(?u)\\b[a-zA-Z][a-zA-Z0-9_]+\\b",
+            token_pattern=r"(?u)\b[a-zA-Z][a-zA-Z0-9_]+\b",
             ngram_range=(1, 2),
             sublinear_tf=True,
         )
