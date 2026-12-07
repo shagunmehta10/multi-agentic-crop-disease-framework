@@ -106,3 +106,15 @@ def test_rejects_path_escape_outside_manifest_directory(tmp_path):
     }
     result = evaluate_wheat_manifest(_manifest(tmp_path, [row]))
     assert result["excluded_rows"][0]["reason"] == "path_outside_manifest_directory"
+
+
+def test_excludes_adjacent_pair_when_observation_dimensions_differ(tmp_path):
+    first = _observation(tmp_path, "small", 1)
+    second = _observation(tmp_path, "large", 4)
+    _png(tmp_path / second["image_path"], "RGB", (20, 100, 20), size=(10, 10))
+    mask = Image.new("L", (10, 10), 0)
+    mask.putpixel((0, 0), 255)
+    mask.save(tmp_path / second["mask_path"])
+    result = evaluate_wheat_manifest(_manifest(tmp_path, [first, second]))
+    assert result["metadata"]["paired_comparisons"] == 0
+    assert result["excluded_sequences"][0]["reason"] == "dimensions_differ_between_adjacent_observations"
