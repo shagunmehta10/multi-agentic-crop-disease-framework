@@ -221,3 +221,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Downloaded datasets and trained model artifacts
+/data/raw/
+/data/processed/
+/models/*.keras
+/models/*.h5
+/models/evaluation_metrics.json
