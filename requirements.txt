@@ -19,3 +19,7 @@ onnxruntime>=1.20,<2
 # Test tooling
 pytest>=8,<9
 pytest-asyncio>=0.24,<2
+
+# Semantic RAG backend (local ONNX MiniLM embeddings; no hosted LLM required)
+langchain-chroma>=0.2,<2
+chromadb>=0.6,<2
