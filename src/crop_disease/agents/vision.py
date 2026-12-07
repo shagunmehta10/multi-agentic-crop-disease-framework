@@ -35,21 +35,31 @@ def _predict(image_path: str, model_path: Path, class_path: Path) -> tuple[str, 
     from PIL import Image
 
     class_names = json.loads(class_path.read_text(encoding="utf-8"))
-    if not isinstance(class_names, list) or not class_names or not all(isinstance(x, str) for x in class_names):
-        raise ValueError("Class-name file must contain a non-empty list of strings.")
+    if (
+        not isinstance(class_names, list)
+        or not class_names
+        or not all(isinstance(x, str) and x.strip() for x in class_names)
+        or len(set(class_names)) != len(class_names)
+    ):
+        raise ValueError("Class-name file must contain unique, non-empty class-name strings.")
 
     model = _load_model(str(model_path), model_path.stat().st_mtime)
     with Image.open(image_path) as source:
         image = source.convert("RGB").resize((224, 224))
         batch = np.asarray(image, dtype=np.float32)[None, ...]
     batch = model_preprocess(batch)
-    probabilities = model.predict(batch, verbose=0)[0]
-    if len(probabilities) != len(class_names):
+    outputs = np.asarray(model.predict(batch, verbose=0))
+    if outputs.ndim != 2 or outputs.shape[0] != 1:
+        raise ValueError("Model must return one two-dimensional prediction row per image.")
+    scores = outputs[0]
+    if len(scores) != len(class_names):
         raise ValueError("Model output count does not match the class-name file.")
-    if not np.isfinite(probabilities).all():
+    if not np.isfinite(scores).all():
         raise ValueError("Model returned non-finite prediction scores.")
-    best_index = int(np.argmax(probabilities))
-    return class_names[best_index], float(probabilities[best_index])
+    if np.any(scores < 0) or np.any(scores > 1) or not np.isclose(float(scores.sum()), 1.0, atol=1e-3):
+        raise ValueError("Model output is not a valid softmax score vector.")
+    best_index = int(np.argmax(scores))
+    return class_names[best_index], float(scores[best_index])
 
 
 def model_preprocess(batch):
@@ -83,11 +93,22 @@ def vision_agent(state: CropWorkflowState) -> CropWorkflowState:
             "messages": [f"Model confidence is {confidence:.1%}; request expert review rather than issuing a diagnosis."],
         }
 
+    requested_crop = state.get("crop_name")
+    if requested_crop and requested_crop.strip().casefold() != crop.casefold():
+        return {
+            "status": "crop_mismatch_review",
+            "messages": [
+                f"The model's crop label ({crop}) does not match the supplied crop ({requested_crop}).",
+                "No downstream treatment recommendation was generated; verify the crop and image.",
+            ],
+        }
+
     diagnosis = {
         "class_name": label,
         "crop": crop,
         "disease": disease,
         "confidence": round(confidence, 4),
+        "score_interpretation": "uncalibrated_softmax_score_not_a_clinical_or_field_probability",
         "model": "MobileNetV2",
         "dataset": "PlantVillage color",
     }
