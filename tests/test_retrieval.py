@@ -1,36 +1,58 @@
 import json
 
-from crop_disease.services.retrieval import load_documents, retrieve_evidence
+from crop_disease.services.retrieval import load_documents, retrieve_evidence, validate_document
 
 
-def test_retrieval_returns_provenance_and_general_scope():
-    docs = [{
-        "id": "FAO-IPM",
-        "title": "Integrated Pest Management",
-        "crop": "all",
-        "disease": "general",
-        "scope": "general",
-        "content": "Prevention and monitoring are important.",
-        "url": "https://example.org/ipm",
-        "publisher": "FAO",
-    }]
-    results = retrieve_evidence("Tomato", "Early blight", docs)
+def _doc(identifier, title, scope="general", crop="all", disease="general"):
+    return {
+        "id": identifier,
+        "title": title,
+        "scope": scope,
+        "crop": crop,
+        "disease": disease,
+        "content": title,
+        "publisher": "Agricultural Extension",
+        "url": "https://example.org/" + identifier,
+    }
+
+
+def test_retrieval_returns_source_provenance():
+    results = retrieve_evidence("Tomato", "Early blight", [_doc("ipm", "Integrated pest management")])
     assert results
-    assert results[0]["id"] == "FAO-IPM"
-    assert results[0]["scope"] == "general"
+    assert results[0]["id"] == "ipm"
     assert results[0]["url"] == "https://example.org/ipm"
+    assert results[0]["publisher"] == "Agricultural Extension"
+    assert results[0]["retrieval_method"] in {"tfidf_cosine", "lexical_fallback"}
 
 
-def test_retrieval_ranks_disease_specific_evidence_first():
+def test_retrieval_ranks_relevant_crop_disease_source_first():
     docs = [
-        {"id": "general", "scope": "general", "title": "Plant health", "content": "General crop guidance"},
-        {"id": "specific", "scope": "crop_disease", "crop": "Tomato", "disease": "Early blight", "content": "Tomato early blight management"},
+        _doc("generic", "General plant health and crop care"),
+        _doc("tomato-blight", "Tomato early blight management", "crop_disease", "Tomato", "Early blight"),
     ]
     results = retrieve_evidence("Tomato", "Early blight", docs)
-    assert results[0]["id"] == "specific"
+    assert results[0]["id"] == "tomato-blight"
 
 
-def test_load_documents_reads_curated_json_file(tmp_path):
+def test_invalid_source_records_are_excluded():
+    invalid = _doc("bad", "Plant disease guide")
+    invalid["url"] = "javascript:alert(1)"
+    assert validate_document(invalid) is False
+    assert retrieve_evidence("Tomato", "Early blight", [invalid]) == []
+
+
+def test_load_documents_reads_only_valid_records(tmp_path):
     path = tmp_path / "kb.json"
-    path.write_text(json.dumps([{"id": "one"}]), encoding="utf-8")
-    assert load_documents(path) == [{"id": "one"}]
+    valid = _doc("valid", "Plant health")
+    invalid = {"id": "missing-metadata"}
+    path.write_text(json.dumps([valid, invalid]), encoding="utf-8")
+    assert load_documents(path) == [valid]
+
+
+def test_top_k_must_be_positive():
+    try:
+        retrieve_evidence("Tomato", "Early blight", [], top_k=0)
+    except ValueError as exc:
+        assert "top_k" in str(exc)
+    else:
+        raise AssertionError("Expected ValueError")
