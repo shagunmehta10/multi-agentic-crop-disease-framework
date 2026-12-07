@@ -168,3 +168,19 @@ def test_image_validator_rejects_corrupt_bytes():
     with pytest.raises(HTTPException) as error:
         _validate_image_bytes(b"not an image", "leaf.png", "image/png")
     assert error.value.status_code == 400
+
+
+def test_dashboard_is_served_by_fastapi():
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "AgroMind" in response.text
+    assert 'href="/assets/styles.css"' in response.text
+
+
+def test_dashboard_assets_are_served():
+    css = client.get("/assets/styles.css")
+    js = client.get("/assets/app.js")
+    assert css.status_code == 200
+    assert "background" in css.text
+    assert js.status_code == 200
+    assert '"/diagnose"' in js.text or "'/diagnose'" in js.text
