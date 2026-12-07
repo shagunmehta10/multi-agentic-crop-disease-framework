@@ -1,6 +1,3 @@
-import hashlib
-import json
-
 import pytest
 from PIL import Image
 
@@ -41,9 +38,12 @@ def test_validate_split_directories_rejects_class_directory_mismatch(tmp_path):
         validate_split_directories(root)
 
 
-def test_inventory_hash_is_stable_and_changes_with_path_or_size(tmp_path):
+def test_inventory_hash_is_stable_and_detects_same_size_content_changes(tmp_path):
     root = _dataset(tmp_path)
     first = dataset_inventory_sha256(root)
     assert first == dataset_inventory_sha256(root)
-    Image.new("RGB", (8, 8), (200, 10, 10)).save(root / "train" / "apple_healthy" / "sample.jpg")
+    image_path = root / "train" / "apple_healthy" / "sample.jpg"
+    original_size = image_path.stat().st_size
+    image_path.write_bytes(b"x" * original_size)
+    assert image_path.stat().st_size == original_size
     assert dataset_inventory_sha256(root) != first
