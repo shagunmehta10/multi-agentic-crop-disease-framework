@@ -1,37 +1,46 @@
-"""Treatment agent: conservative source-grounded draft gate."""
+"""Treatment agent: conservative source-grounded expert-review gate."""
 from crop_disease.state import CropWorkflowState
 
 
 def treatment_agent(state: CropWorkflowState) -> CropWorkflowState:
-    if not state.get("diagnosis"):
-        return {
-            "status": "treatment_blocked",
-            "messages": ["Treatment is blocked because no vision prediction is available."],
-        }
-
+    diagnosis = state.get("diagnosis") or {}
+    crop = str(diagnosis.get("crop", "")).casefold()
+    disease = str(diagnosis.get("disease", "")).casefold()
     evidence = state.get("retrieved_evidence") or []
+
+    # Re-check source scope and exact crop/disease match here; never trust only
+    # the upstream evidence_status flag.
     specific = [
         item for item in evidence
         if item.get("scope") == "crop_disease"
+        and str(item.get("crop", "")).casefold() == crop
+        and str(item.get("disease", "")).casefold() == disease
         and item.get("url")
         and item.get("publisher")
+        and item.get("id")
     ]
-    if state.get("evidence_status") != "disease_specific_evidence_available" or not specific:
+    if not diagnosis:
+        reason = "No vision prediction is available."
+    elif state.get("evidence_status") != "disease_specific_evidence_available" or not specific:
+        reason = "No verified source exactly matching the predicted crop and disease is available."
+    else:
+        reason = None
+
+    if reason:
         return {
             "status": "treatment_blocked",
             "treatment_plan": {
                 "draft": None,
                 "requires_expert_review": True,
-                "reason": "No verified crop- and disease-specific source is available.",
+                "reason": reason,
                 "general_guidance_only": True,
             },
             "messages": [
-                "No treatment recommendation was generated. General IPM sources are not sufficient to prescribe disease-specific action."
+                "No treatment recommendation was generated. General or mismatched sources cannot authorize disease-specific action."
             ],
         }
 
     # This stage intentionally does not generate chemical rates or prescriptions.
-    # It packages source records for a qualified reviewer to interpret.
     return {
         "status": "treatment_requires_review",
         "treatment_plan": {
