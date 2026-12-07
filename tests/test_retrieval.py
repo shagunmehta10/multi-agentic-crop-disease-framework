@@ -58,17 +58,24 @@ def test_top_k_must_be_positive():
         raise AssertionError("Expected ValueError")
 
 
-def test_current_curated_icar_records_are_not_authorized_for_treatment():
+def test_only_full_text_reviewed_records_can_authorize_treatment():
     from crop_disease.agents.treatment import treatment_agent
 
     documents = load_documents()
     disease_sources = [item for item in documents if item.get("scope") == "crop_disease"]
     assert disease_sources
-    assert all(item.get("treatment_authorization") is False for item in disease_sources)
-    for source in disease_sources:
-        result = treatment_agent({
-            "diagnosis": {"crop": source["crop"], "disease": source["disease"]},
-            "evidence_status": "disease_specific_evidence_available",
-            "retrieved_evidence": [source],
-        })
-        assert result["status"] == "treatment_blocked"
+    assert all(
+        (item.get("treatment_authorization") is True and item.get("review_status") == "reviewed_full_text")
+        or item.get("treatment_authorization") is False
+        for item in disease_sources
+    )
+    strawberry = next(item for item in disease_sources if item["crop"] == "Strawberry")
+    result = treatment_agent({
+        "diagnosis": {"crop": "Strawberry", "disease": "Leaf scorch"},
+        "evidence_status": "disease_specific_evidence_available",
+        "retrieved_evidence": [strawberry],
+    })
+    assert result["status"] == "treatment_requires_review"
+    assert result["treatment_plan"]["draft"]["type"] == "cultural_guidance_only"
+    assert len(result["treatment_plan"]["draft"]["items"]) >= 3
+    assert result["treatment_plan"]["chemical_dosages_generated"] is False
