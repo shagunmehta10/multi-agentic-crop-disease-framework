@@ -59,7 +59,7 @@ uvicorn crop_disease.api:app --reload
 
 Then open http://127.0.0.1:8000/docs.
 
-The initial API exposes health and workflow-status endpoints. Image inference will become available when the trained model is added.
+The API exposes health, workflow status, NASA POWER weather retrieval, and a validated image-upload endpoint (`POST /diagnose`). The diagnosis endpoint accepts JPG, PNG, and WebP uploads up to 10 MB. It returns an explicit `vision_model_not_configured` status until the locally trained model and class-name file are present; it does not fabricate predictions. Open `/docs` to try the endpoints.
 
 ## Repository layout
 
