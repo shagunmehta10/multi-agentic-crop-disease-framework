@@ -45,6 +45,8 @@ async def diagnose_leaf(
     growth_stage: str | None = Form(default=None),
     location: str | None = Form(default=None),
     observation_date: date | None = Form(default=None),
+    latitude: float | None = Form(default=None),
+    longitude: float | None = Form(default=None),
 ):
     """Run a leaf image through the workflow; no advice is generated without evidence."""
     content_type = (image.content_type or "").lower()
@@ -79,6 +81,8 @@ async def diagnose_leaf(
             "crop_name": crop_name,
             "growth_stage": growth_stage,
             "location": location,
+            "latitude": latitude,
+            "longitude": longitude,
             "observation_date": observation_date.isoformat() if observation_date else None,
             "messages": [],
         })
