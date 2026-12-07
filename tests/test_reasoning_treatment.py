@@ -45,7 +45,7 @@ def test_specific_sources_still_require_expert_review():
         "diagnosis": {"crop": "Tomato", "disease": "Early blight"},
         "evidence_status": "disease_specific_evidence_available",
         "retrieved_evidence": [{
-            "id": "ICAR-123", "scope": "crop_disease", "crop": "Tomato",
+            "id": "ICAR-123", "title": "Tomato early blight management", "scope": "crop_disease", "crop": "Tomato",
             "disease": "Early blight", "publisher": "ICAR", "url": "https://example.org/icar",
         }],
     })
