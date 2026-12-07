@@ -6,6 +6,9 @@ column names or metadata structure in the source dataset.
 from __future__ import annotations
 
 import csv
+import hashlib
+import statistics
+import sys
 from collections import defaultdict
 from datetime import date
 from pathlib import Path
@@ -123,6 +126,63 @@ def _load_row(row: dict, manifest_dir: Path, row_number: int) -> dict:
     }
 
 
+def _describe(values: list[float]) -> dict:
+    """Return descriptive statistics without implying inferential significance."""
+    if not values:
+        return {"count": 0, "mean": None, "median": None, "sample_std_dev": None, "min": None, "max": None}
+    return {
+        "count": len(values),
+        "mean": round(statistics.mean(values), 4),
+        "median": round(statistics.median(values), 4),
+        "sample_std_dev": round(statistics.stdev(values), 4) if len(values) > 1 else None,
+        "min": round(min(values), 4),
+        "max": round(max(values), 4),
+    }
+
+
+def _build_summary(comparisons: list[dict]) -> dict:
+    """Aggregate pair-level measurements overall and by sequence."""
+    def metrics(items: list[dict]) -> dict:
+        measurements = [item["measurement"]["mask_measurements"] for item in items]
+        return {
+            "change_percentage_points": _describe([
+                float(item["change_percentage_points"]) for item in measurements
+            ]),
+            "baseline_mask_area_percent": _describe([
+                float(item["baseline_mask_area_percent"]) for item in measurements
+            ]),
+            "follow_up_mask_area_percent": _describe([
+                float(item["follow_up_mask_area_percent"]) for item in measurements
+            ]),
+            "relative_change_percent": _describe([
+                float(item["relative_change_percent"])
+                for item in measurements if item["relative_change_percent"] is not None
+            ]),
+            "relative_change_undefined_zero_baseline_pairs": sum(
+                item["relative_change_percent"] is None for item in measurements
+            ),
+        }
+
+    grouped = defaultdict(list)
+    for comparison in comparisons:
+        grouped[comparison["sequence_id"]].append(comparison)
+    return {
+        "aggregation_note": (
+            "Descriptive statistics over adjacent observation pairs only. "
+            "Pairs within a sequence are repeated observations and are not independent samples."
+        ),
+        "all_pairs": metrics(comparisons),
+        "per_sequence": [
+            {
+                "sequence_id": sequence_id,
+                "paired_comparisons": len(items),
+                **metrics(items),
+            }
+            for sequence_id, items in sorted(grouped.items())
+        ],
+    }
+
+
 def evaluate_wheat_manifest(manifest_path: str | Path) -> dict:
     """Validate a CSV manifest and compare adjacent observations per sequence."""
     path = Path(manifest_path).resolve()
@@ -190,12 +250,21 @@ def evaluate_wheat_manifest(manifest_path: str | Path) -> dict:
                 "sequence_id": sequence_id,
                 "baseline_row": baseline["row_number"],
                 "follow_up_row": follow_up["row_number"],
+                "days_between_observations": (
+                    follow_up["observation_date"] - baseline["observation_date"]
+                ).days,
                 "measurement": result,
             })
 
     return {
         "status": "evaluation_completed_with_exclusions" if excluded_rows or excluded_sequences else "evaluation_completed",
         "manifest": path.name,
+        "reproducibility": {
+            "report_schema_version": "1.0",
+            "manifest_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+            "python_version": sys.version.split()[0],
+            "numpy_version": np.__version__,
+        },
         "metadata": {
             "input_rows": len(raw_rows),
             "valid_observations": sum(len(items) for items in valid_by_sequence.values()),
@@ -205,6 +274,7 @@ def evaluate_wheat_manifest(manifest_path: str | Path) -> dict:
             "paired_comparisons": len(comparisons),
         },
         "comparisons": comparisons,
+        "summary": _build_summary(comparisons),
         "excluded_rows": excluded_rows,
         "excluded_sequences": excluded_sequences,
         "limitations": [
@@ -213,5 +283,7 @@ def evaluate_wheat_manifest(manifest_path: str | Path) -> dict:
             "ETH six-class masks are quantized to the nearest 255/6 intensity class; classes 1-4 are counted and point classes 5-6 are excluded. Interpolated boundary pixels may be assigned to the nearest class.",
             "Mask-area differences are measurements only, not validated disease severity, disease progression, or treatment effectiveness.",
             "Only adjacent dated observations within the same sequence are compared.",
+            "Summary statistics are descriptive; repeated pairs within a sequence are not independent observations and no inferential significance is calculated.",
+            "The manifest SHA-256 identifies the exact manifest used, but does not by itself archive or verify the source dataset files.",
         ],
     }
