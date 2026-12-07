@@ -47,6 +47,7 @@ async def test_workflow_routes_to_expert_review_when_matching_evidence_exists(mo
                 "id": "source-1", "title": "Tomato early blight guide",
                 "scope": "crop_disease", "crop": "Tomato", "disease": "Early blight",
                 "publisher": "Extension service", "url": "https://example.org/source",
+                "treatment_authorization": True, "review_status": "reviewed_full_text",
             }],
             "status": "reasoning_complete",
             "messages": [],
