@@ -123,6 +123,7 @@ def build_case_report(state: dict[str, Any]) -> dict[str, Any]:
         "location_accuracy_m": state.get("location_accuracy_m"),
     }
     observation = {key: value for key, value in observation.items() if value is not None}
+    image_quality = state.get("image_quality")
     observation_date = state.get("observation_date")
     monitoring_plan = None
     if observation_date:
@@ -143,6 +144,7 @@ def build_case_report(state: dict[str, Any]) -> dict[str, Any]:
     return {
         "schema_version": REPORT_SCHEMA_VERSION,
         "observation": observation,
+        "image_quality": image_quality,
         "monitoring_plan": monitoring_plan,
         "status": state.get("status", "unknown"),
         "diagnosis": diagnosis_report,
