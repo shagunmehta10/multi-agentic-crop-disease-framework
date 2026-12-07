@@ -225,3 +225,19 @@ def test_report_manifest_hash_changes_when_manifest_content_changes(tmp_path):
         stream.write("\\n")
     after = evaluate_wheat_manifest(manifest)["reproducibility"]["manifest_sha256"]
     assert before != after
+
+
+def test_markdown_report_contains_accounting_summary_and_limitations(tmp_path):
+    from scripts.evaluate_wheat_sequences import render_markdown_report
+
+    rows = [
+        _observation(tmp_path, "md-base", 1, foreground=8),
+        _observation(tmp_path, "md-follow", 4, foreground=16),
+    ]
+    report = evaluate_wheat_manifest(_manifest(tmp_path, rows))
+    markdown = render_markdown_report(report)
+    assert "# Wheat sequence mask-area evaluation" in markdown
+    assert "Manifest SHA-256" in markdown
+    assert "Adjacent paired comparisons" in markdown
+    assert "Per-sequence results" in markdown
+    assert "not a validated disease-severity score" in markdown
