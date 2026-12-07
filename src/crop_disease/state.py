@@ -14,6 +14,7 @@ class CropWorkflowState(TypedDict, total=False):
     timezone: str
     altitude: float
     location_accuracy_m: float
+    image_quality: dict[str, Any]
     diagnosis: dict[str, Any]
     weather_context: dict[str, Any]
     retrieved_evidence: list[dict[str, Any]]
