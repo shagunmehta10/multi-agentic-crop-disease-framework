@@ -17,6 +17,7 @@ import matplotlib.pyplot as plt
 from sklearn.metrics import classification_report, confusion_matrix
 
 from crop_disease.services.training import dataset_inventory_sha256, validate_split_directories
+from crop_disease.services.experiment_tracking import create_experiment_manifest
 
 IMAGE_SIZE = (224, 224)
 DEFAULT_DATA = Path("data/processed/plantvillage")
@@ -253,6 +254,31 @@ def main() -> None:
     print(f"Saved training history: {history_file.resolve()}")
     print(f"Saved training curves: {plot_file.resolve()}")
     print(f"Saved metrics: {metrics_file.resolve()}")
+    manifest = create_experiment_manifest(
+        task="plantvillage_mobilenetv2_training",
+        inputs={
+            "dataset_inventory_sha256": metrics["dataset"]["inventory_sha256"],
+            "dataset_metadata_sha256": metrics["dataset"]["metadata_sha256"],
+            "class_names": class_names,
+        },
+        parameters=metrics["training"],
+        environment=metrics["environment"],
+        artifacts={
+            "model": args.output,
+            "class_names": class_file,
+            "training_history": history_file,
+            "training_curves": plot_file,
+            "evaluation_metrics": metrics_file,
+        },
+        output_dir=args.output.parent / "experiments",
+    )
+    metrics["experiment"] = {
+        "run_id": manifest["run_id"],
+        "manifest_path": f"experiments/{manifest['manifest_path']}",
+    }
+    metrics_file.write_text(json.dumps(metrics, indent=2), encoding="utf-8")
+    print(f"Experiment run: {manifest['run_id']}")
+    print(f"Saved experiment manifest: {(args.output.parent / 'experiments' / manifest['manifest_path']).resolve()}")
     print(f"PlantVillage test accuracy: {test_accuracy:.4f} (controlled dataset only)")
 
 
