@@ -119,9 +119,9 @@ def record_follow_up(payload: FollowUpRequest):
 
 
 @app.post("/workflow/demo", tags=["workflow"])
-def workflow_demo():
+async def workflow_demo():
     """Exercise the safe workflow boundary without pretending a model exists."""
-    return workflow.invoke({"status": "started", "messages": []})
+    return await workflow.ainvoke({"status": "started", "messages": []})
 
 
 @app.get("/weather/daily", tags=["environment"])
