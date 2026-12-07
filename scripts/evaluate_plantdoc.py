@@ -5,6 +5,7 @@ import argparse
 import json
 from pathlib import Path
 
+from crop_disease.services.experiment_tracking import create_experiment_manifest
 from crop_disease.services.plantdoc_evaluation import (
     build_reproducibility_metadata,
     evaluate_plantdoc_records,
@@ -59,6 +60,27 @@ def main() -> None:
     )
     result["reproducibility"]["dataset_root_name"] = args.plantdoc_root.name
     args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(json.dumps(result, indent=2), encoding="utf-8")
+    manifest = create_experiment_manifest(
+        task="plantdoc_external_evaluation",
+        inputs={
+            "model_sha256": result["reproducibility"]["sha256"]["model"],
+            "class_names_sha256": result["reproducibility"]["sha256"]["class_names"],
+            "mapping_sha256": result["reproducibility"]["sha256"]["mapping"],
+            "source_sha256": {
+                name: result["reproducibility"]["sha256"][name]
+                for name in ("annotations", "labelmap")
+            },
+        },
+        parameters={"input_size": [224, 224], "reviewed_mapping": mapping},
+        environment={"numpy": __import__("numpy").__version__},
+        artifacts={"evaluation_report": args.output},
+        output_dir=args.output.parent / "experiments",
+    )
+    result["experiment"] = {
+        "run_id": manifest["run_id"],
+        "manifest_path": f"experiments/{manifest['manifest_path']}",
+    }
     args.output.write_text(json.dumps(result, indent=2), encoding="utf-8")
     print(f"Evaluated mapped images: {result['evaluated_images']}")
     print(f"Skipped images: {sum(result['skipped_images'].values())} ({result['skipped_images']})")
