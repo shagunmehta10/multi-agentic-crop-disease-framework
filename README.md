@@ -76,6 +76,12 @@ docs/           # Architecture and dataset documentation
 tests/          # Automated tests
 ```
 
+## Reproducible wheat-sequence evaluation
+
+A manifest-driven evaluation workflow is available at `scripts/evaluate_wheat_sequences.py`. It validates explicit sequence IDs, ISO observation dates, image/mask paths, curator alignment confirmation, image readability, per-observation dimensions, and binary mask values. It compares adjacent dated observations within each sequence and records excluded rows/sequences with reasons. The manifest schema, command, and interpretation limits are documented in [docs/wheat-sequence-evaluation.md](docs/wheat-sequence-evaluation.md).
+
+This workflow is an evaluation utility, not a validated disease-progression model. Alignment is accepted as curator-supplied metadata and is not independently verified. Real wheat-sequence evaluation remains pending until a licensed dataset copy and reviewed manifest are supplied.
+
 ## Follow-up image measurement experiment
 
 `POST /monitor/compare-aligned-masks` accepts baseline and follow-up leaf images plus corresponding binary symptom masks, dates, a sequence identifier, and an explicit alignment confirmation. It reports foreground mask area and its change in percentage points. This is a measurement utility only: it does not generate masks, diagnose disease, estimate validated severity, or infer treatment effectiveness. Use it only with images from the same leaf sequence that have been geometrically aligned and consistently segmented. The experiment is intended to support the wheat sequence research path; it does not imply all-crop progression coverage.
