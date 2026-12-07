@@ -19,14 +19,14 @@ First inspect the downloaded dataset and identify the directory that contains th
 From the project root:
 
 ```powershell
-python scripts/build_eth_wheat_manifest.py --raw-root "D:\datasets\eth-wheat\raw" --aligned-mask-root "D:\datasets\eth-wheat\processed\aligned-masks" --manifest "D:\datasets\eth-wheat\\manifest.csv"
+python scripts/build_eth_wheat_manifest.py --raw-root "D:\datasets\eth-wheat\raw" --aligned-mask-root "D:\datasets\eth-wheat\processed\aligned-masks" --manifest "D:\datasets\eth-wheat\manifest.csv"
 ```
 
 The manifest must be stored inside the common dataset root so all image and mask paths remain relative to that root. This is required by the evaluator, which rejects paths escaping the manifest directory. The command matches masks to images only by exact filename stem, rejects missing or ambiguous matches, derives dates from the documented YYYY/YYYYMMDD directory structure, and writes an inventory JSON beside the manifest. The directory names above are examples; replace them with the actual directories in the downloaded release.
 
 The generated manifest defaults `alignment_confirmed=false`. After verifying the aligned-mask directory against the dataset README, upstream processing outputs, and transformation provenance, rerun with `--confirm-aligned-mask-provenance`. This is an explicit operator attestation, not an automated alignment-quality test.
 
-The builder declares `mask_encoding=eth_sympathique_6class_scaled_0_255`. Upstream `Processors/MaskAligner.py` combines symptom segmentation classes with detection-point classes, then scales integer class values by `255/6`. In the evaluator, values are mapped to the nearest of seven class levels (0-6); classes 1-4 are counted as segmentation foreground, while classes 5-6 (rust pustule/pycnidia point detections in the upstream code) are excluded from area. This decoding convention must be visually checked against representative masks and the upstream model class mapping before interpreting measurements. Interpolated pixels are assigned to the nearest class level.
+The builder declares `mask_encoding=eth_sympathique_6class_scaled_0_255`. Upstream `Processors/MaskAligner.py` combines symptom segmentation classes with detection-point classes, then scales integer class values by `255/6`. In the evaluator, values within 3 grayscale values of the expected seven class levels (0-6) are mapped to the nearest class; classes 1-4 are counted as segmentation foreground, while classes 5-6 (rust pustule/pycnidia point detections in the upstream code) are excluded from area. This decoding convention must be visually checked against representative masks and the upstream model class mapping before interpreting measurements. Interpolated pixels are assigned to the nearest class level.
 
 Then run:
 
