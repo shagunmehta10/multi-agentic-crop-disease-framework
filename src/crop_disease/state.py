@@ -1,0 +1,18 @@
+"""Shared state passed between LangGraph agent nodes."""
+
+from typing import Any, TypedDict
+
+
+class CropWorkflowState(TypedDict, total=False):
+    image_path: str
+    crop_name: str
+    growth_stage: str
+    location: str
+    observation_date: str
+    diagnosis: dict[str, Any]
+    weather_context: dict[str, Any]
+    retrieved_evidence: list[dict[str, Any]]
+    treatment_plan: dict[str, Any]
+    follow_up: dict[str, Any]
+    status: str
+    messages: list[str]

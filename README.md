@@ -1,2 +1,86 @@
-# multi-agentic-crop-disease-framework
-An AI-driven multi-agent framework for early crop disease detection, environmental reasoning, personalized treatment recommendations, and disease progression monitoring.
+# Multi-Agentic Crop Disease Framework
+
+An AI-driven decision-support prototype for early crop disease detection, environmental reasoning, personalized treatment recommendations, and disease progression monitoring.
+
+> **Project status:** foundational scaffold. The four-agent workflow is being implemented. Disease predictions and treatment recommendations must not be treated as validated agricultural advice until the model, knowledge sources, and evaluation are completed.
+
+## Objectives
+
+1. Classify crop-leaf diseases from images using a transfer-learning vision model.
+2. Combine the diagnosis with crop, growth-stage, location, and environmental context.
+3. Retrieve relevant agricultural guidance and prepare a treatment plan for review.
+4. Compare follow-up observations and images to monitor disease progression.
+
+## Architecture
+
+```text
+Leaf image + crop/context details
+              |
+         Vision Agent
+    disease + confidence + severity
+              |
+        Reasoning Agent <--- NASA POWER weather context
+              |
+        Treatment Agent <--- Agricultural knowledge (RAG)
+              |
+       Monitoring Agent <--- Follow-up image/observations
+              |
+     Report + next-step recommendation
+              |
+   Worsening? -> reassess with Reasoning Agent
+```
+
+LangGraph coordinates the agents and shared workflow state. The vision model is planned with TensorFlow/Keras and OpenCV; the API uses FastAPI. Retrieval and vector storage will be added after the first end-to-end workflow is stable.
+
+## Planned datasets and data boundaries
+
+| Source | Intended use |
+|---|---|
+| [PlantVillage](https://huggingface.co/datasets/mohanty/PlantVillage) | Training across 14 crop species and 38 classes |
+| [PlantDoc](https://github.com/pratikkayal/PlantDoc-Dataset) | External evaluation on natural-background images |
+| [Wheat progression dataset](https://doi.org/10.3929/ethz-b-000739194) | Sequence-based monitoring experiment for wheat |
+| [NASA POWER](https://power.larc.nasa.gov/docs/services/api/temporal/daily/) | Weather context for a user-supplied location and date range |
+
+PlantVillage and PlantDoc do not provide reliable per-image GPS and capture dates for joining weather records. Weather context must therefore come from user input or dataset records that explicitly provide it. The wheat progression dataset is wheat-specific; it does not establish progression coverage for all crop classes.
+
+Dataset files are not committed to this repository. See [data/README.md](data/README.md) and [docs/dataset-sources.md](docs/dataset-sources.md) for acquisition and attribution notes.
+
+## Quick start
+
+Use Python 3.12 in a virtual environment (Windows PowerShell):
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+uvicorn crop_disease.api:app --reload
+```
+
+Then open http://127.0.0.1:8000/docs.
+
+The initial API exposes health and workflow-status endpoints. Image inference will become available when the trained model is added.
+
+## Repository layout
+
+```text
+src/crop_disease/
+  agents/       # Vision, reasoning, treatment, monitoring agents
+  api.py        # FastAPI application
+  state.py      # Shared LangGraph state
+  workflow.py   # Agent orchestration
+data/           # Dataset instructions; raw data stays out of Git
+docs/           # Architecture and dataset documentation
+tests/          # Automated tests
+```
+
+## Safety and limitations
+
+- This is a research/educational decision-support prototype, not a substitute for local agricultural extension services.
+- Recommendations must be grounded in verified, crop- and region-appropriate sources and reviewed before use.
+- The classifier must be evaluated on external field images; PlantVillage test accuracy alone is not evidence of field performance.
+- Low-confidence or unsupported cases should be flagged for human review.
+
+## License
+
+The project code is released under the MIT License. Dataset licences and terms are separate and must be followed independently.
