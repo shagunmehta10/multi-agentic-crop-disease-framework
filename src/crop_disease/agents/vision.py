@@ -1,4 +1,10 @@
-"""Vision agent backed by a locally trained MobileNetV2 classifier."""
+"""Vision agent backed by a locally trained MobileNetV2 classifier.
+
+TensorFlow/Keras remains the training and local-development format. Production
+can use an exported ONNX copy to avoid loading the full TensorFlow runtime on a
+small web-service instance. Both paths share identical RGB resize and
+MobileNetV2 [-1, 1] preprocessing.
+"""
 from __future__ import annotations
 
 import json
@@ -6,9 +12,12 @@ import os
 from functools import lru_cache
 from pathlib import Path
 
+import numpy as np
+
 from crop_disease.state import CropWorkflowState
 
 DEFAULT_MODEL_PATH = Path("models/plant_disease_mobilenetv2.keras")
+DEFAULT_ONNX_MODEL_PATH = Path("models/plant_disease_mobilenetv2.onnx")
 CONFIDENCE_THRESHOLD = 0.55
 
 
@@ -18,22 +27,16 @@ def _model_paths() -> tuple[Path, Path]:
     return model_path, class_path
 
 
+def _onnx_model_path() -> Path:
+    return Path(os.getenv("CROP_DISEASE_ONNX_MODEL_PATH", str(DEFAULT_ONNX_MODEL_PATH)))
+
+
 def _split_class_name(label: str) -> tuple[str, str]:
     parts = label.split("___", maxsplit=1)
     return (parts[0].replace("_", " "), parts[1].replace("_", " ") if len(parts) > 1 else "Unknown")
 
 
-@lru_cache(maxsize=2)
-def _load_model(model_path: str, modified_time: float):
-    # Lazy import and cache avoid loading TensorFlow/model weights on every request.
-    import tensorflow as tf
-    return tf.keras.models.load_model(model_path)
-
-
-def _predict(image_path: str, model_path: Path, class_path: Path) -> tuple[str, float]:
-    import numpy as np
-    from PIL import Image
-
+def _load_class_names(class_path: Path) -> list[str]:
     class_names = json.loads(class_path.read_text(encoding="utf-8"))
     if (
         not isinstance(class_names, list)
@@ -42,16 +45,15 @@ def _predict(image_path: str, model_path: Path, class_path: Path) -> tuple[str, 
         or len(set(class_names)) != len(class_names)
     ):
         raise ValueError("Class-name file must contain unique, non-empty class-name strings.")
+    return class_names
 
-    model = _load_model(str(model_path), model_path.stat().st_mtime)
-    with Image.open(image_path) as source:
-        image = source.convert("RGB").resize((224, 224))
-        batch = np.asarray(image, dtype=np.float32)[None, ...]
-    batch = model_preprocess(batch)
-    outputs = np.asarray(model.predict(batch, verbose=0))
-    if outputs.ndim != 2 or outputs.shape[0] != 1:
-        raise ValueError("Model must return one two-dimensional prediction row per image.")
-    scores = outputs[0]
+
+def _validated_label(outputs, class_names: list[str]) -> tuple[str, float]:
+    scores = np.asarray(outputs)
+    if scores.ndim == 2 and scores.shape[0] == 1:
+        scores = scores[0]
+    if scores.ndim != 1:
+        raise ValueError("Model must return one prediction vector for the uploaded image.")
     if len(scores) != len(class_names):
         raise ValueError("Model output count does not match the class-name file.")
     if not np.isfinite(scores).all():
@@ -62,9 +64,64 @@ def _predict(image_path: str, model_path: Path, class_path: Path) -> tuple[str, 
     return class_names[best_index], float(scores[best_index])
 
 
-def model_preprocess(batch):
+@lru_cache(maxsize=2)
+def _load_model(model_path: str, modified_time: float):
+    # Lazy import and cache avoid loading TensorFlow/model weights on every request.
     import tensorflow as tf
-    return tf.keras.applications.mobilenet_v2.preprocess_input(batch)
+    return tf.keras.models.load_model(model_path, compile=False)
+
+
+@lru_cache(maxsize=2)
+def _load_onnx_session(model_path: str, modified_time: float):
+    import onnxruntime as ort
+
+    options = ort.SessionOptions()
+    options.intra_op_num_threads = 1
+    options.inter_op_num_threads = 1
+    options.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
+    return ort.InferenceSession(
+        model_path,
+        sess_options=options,
+        providers=["CPUExecutionProvider"],
+    )
+
+
+def _preprocess_onnx_image(image: np.ndarray) -> np.ndarray:
+    """Match tf.keras.applications.mobilenet_v2.preprocess_input exactly."""
+    return (image.astype(np.float32) / 127.5) - 1.0
+
+
+def _predict(image_path: str, model_path: Path, class_path: Path) -> tuple[str, float]:
+    from PIL import Image
+
+    class_names = _load_class_names(class_path)
+    onnx_path = _onnx_model_path()
+
+    with Image.open(image_path) as source:
+        image = source.convert("RGB").resize((224, 224))
+        batch = np.asarray(image, dtype=np.float32)[None, ...]
+
+    if onnx_path.is_file():
+        session = _load_onnx_session(str(onnx_path), onnx_path.stat().st_mtime)
+        input_meta = session.get_inputs()[0]
+        model_input = _preprocess_onnx_image(batch)
+        # Accommodate exports whose input tensor is NCHW rather than NHWC.
+        shape = input_meta.shape
+        if len(shape) == 4 and shape[1] == 3 and shape[-1] != 3:
+            model_input = np.transpose(model_input, (0, 3, 1, 2))
+        outputs = session.run(None, {input_meta.name: model_input})
+        if not outputs:
+            raise ValueError("ONNX model returned no outputs.")
+        return _validated_label(outputs[0], class_names)
+
+    if not model_path.is_file():
+        raise FileNotFoundError("Neither an ONNX model nor a Keras model is available.")
+
+    model = _load_model(str(model_path), model_path.stat().st_mtime)
+    import tensorflow as tf
+    model_input = tf.keras.applications.mobilenet_v2.preprocess_input(batch)
+    outputs = model.predict(model_input, verbose=0)
+    return _validated_label(outputs, class_names)
 
 
 def vision_agent(state: CropWorkflowState) -> CropWorkflowState:
@@ -73,10 +130,11 @@ def vision_agent(state: CropWorkflowState) -> CropWorkflowState:
         return {"status": "awaiting_image", "messages": ["Upload a leaf image to begin diagnosis."]}
 
     model_path, class_path = _model_paths()
-    if not model_path.is_file() or not class_path.is_file():
+    onnx_path = _onnx_model_path()
+    if (not onnx_path.is_file() and not model_path.is_file()) or not class_path.is_file():
         return {
             "status": "vision_model_not_configured",
-            "messages": ["Image received, but the trained model or class-name file is missing. No disease prediction was generated."],
+            "messages": ["Image received, but the trained ONNX/Keras model or class-name file is missing. No disease prediction was generated."],
         }
 
     try:
