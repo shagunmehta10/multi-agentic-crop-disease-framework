@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from crop_disease.agents.monitoring import monitoring_agent
 from crop_disease.services.progression import compare_aligned_leaf_masks
 from crop_disease import __version__
-from crop_disease.agents.vision import _model_paths
+from crop_disease.agents.vision import _model_paths, _onnx_model_path
 from crop_disease.services.weather import fetch_daily_weather
 from crop_disease.services.database import get_case, list_cases, save_case
 from crop_disease.workflow import workflow
@@ -73,11 +73,13 @@ def health():
 @app.get("/workflow/status", tags=["workflow"])
 def workflow_status():
     model_path, class_path = _model_paths()
-    configured = model_path.is_file() and class_path.is_file()
+    onnx_path = _onnx_model_path()
+    configured = (onnx_path.is_file() or model_path.is_file()) and class_path.is_file()
     return {
         "agents": ["vision", "reasoning", "treatment", "monitoring"],
         "orchestrator": "LangGraph",
         "vision_model": "configured" if configured else "not_configured",
+        "vision_runtime": "onnxruntime" if onnx_path.is_file() else ("tensorflow" if model_path.is_file() else "unavailable"),
         "recommendations_enabled": False,
     }
 
