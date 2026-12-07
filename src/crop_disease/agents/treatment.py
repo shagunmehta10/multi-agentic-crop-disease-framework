@@ -44,11 +44,24 @@ def treatment_agent(state: CropWorkflowState) -> CropWorkflowState:
             ],
         }
 
-    # This stage intentionally does not generate chemical rates or prescriptions.
+    # Only explicitly reviewed, source-backed cultural guidance is surfaced.
+    # This does not generate pesticide choices, rates, or application advice.
+    cultural_guidance = []
+    for item in specific:
+        if item.get("treatment_authorization_scope") != "cultural_guidance_only":
+            continue
+        for guidance in item.get("cultural_guidance", []):
+            if isinstance(guidance, str) and guidance.strip() and guidance not in cultural_guidance:
+                cultural_guidance.append(guidance.strip())
+
+    draft = (
+        {"type": "cultural_guidance_only", "items": cultural_guidance}
+        if cultural_guidance else None
+    )
     return {
         "status": "treatment_requires_review",
         "treatment_plan": {
-            "draft": None,
+            "draft": draft,
             "status": "treatment_requires_review",
             "requires_expert_review": True,
             "source_count": len(specific),
@@ -63,8 +76,13 @@ def treatment_agent(state: CropWorkflowState) -> CropWorkflowState:
                 for item in specific
             ],
             "chemical_dosages_generated": False,
+            "limitations": [
+                "Classifier output is not a confirmed diagnosis.",
+                "Cultural guidance must be checked against local field conditions.",
+                "No pesticide product, rate, or spray schedule is recommended.",
+            ],
         },
         "messages": [
-            "Disease-specific sources are available for expert review. No pesticide dosage or unverified prescription was generated."
+            "Reviewed crop- and disease-specific evidence is available for expert review. No pesticide dosage or unverified prescription was generated."
         ],
     }
