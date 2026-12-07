@@ -1,0 +1,3 @@
+# Optional semantic RAG backend. Install only when enabling CROP_DISEASE_RETRIEVAL_BACKEND=chroma.
+langchain-chroma>=0.2,<2
+chromadb>=0.6,<2
