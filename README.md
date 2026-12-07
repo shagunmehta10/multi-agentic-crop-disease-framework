@@ -126,3 +126,8 @@ Training validates the exported dataset metadata before fitting and generates a 
 ## Vision model status and responsible use
 
 The MobileNetV2 implementation is ready for local training, but trained weights and empirical performance metrics have not yet been produced. Its softmax output is an uncalibrated score, not a disease probability or severity measure. Review [the model card](docs/model-card-mobilenetv2.md) before interpreting predictions. Field validation and external PlantDoc evaluation remain pending.
+
+
+## Structured diagnosis and evidence reports
+
+Every terminal path through the LangGraph diagnosis workflow now attaches a versioned `case_report` object. It separates model predictions from confirmed diagnoses, exposes deduplicated source citations and exact crop/disease matching, records evidence and expert-review gate statuses, and labels weather and user-reported follow-up with their interpretation limits. See [the case-report contract](docs/case-report-schema.md). The report does not generate a prescription or claim validated disease progression.
