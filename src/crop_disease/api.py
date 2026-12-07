@@ -7,6 +7,7 @@ import httpx
 from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 from pydantic import BaseModel, Field
 from crop_disease.agents.monitoring import monitoring_agent
+from crop_disease.services.progression import compare_aligned_leaf_masks
 from crop_disease import __version__
 from crop_disease.agents.vision import _model_paths
 from crop_disease.services.weather import fetch_daily_weather
@@ -107,6 +108,42 @@ async def diagnose_leaf(
         if temporary_path:
             Path(temporary_path).unlink(missing_ok=True)
         await image.close()
+
+
+@app.post("/monitor/compare-aligned-masks", tags=["monitoring"])
+async def compare_follow_up_masks(
+    baseline_image: UploadFile = File(...),
+    follow_up_image: UploadFile = File(...),
+    baseline_mask: UploadFile = File(...),
+    follow_up_mask: UploadFile = File(...),
+    baseline_date: date = Form(...),
+    follow_up_date: date = Form(...),
+    sequence_id: str = Form(..., min_length=1, max_length=200),
+    alignment_confirmed: bool = Form(...),
+):
+    """Measure paired binary symptom masks; this endpoint does not diagnose severity."""
+    uploads = [baseline_image, follow_up_image, baseline_mask, follow_up_mask]
+    try:
+        contents = []
+        for upload in uploads:
+            data = await upload.read(MAX_IMAGE_BYTES + 1)
+            if not data:
+                raise HTTPException(status_code=400, detail="All four image and mask uploads must be non-empty.")
+            if len(data) > MAX_IMAGE_BYTES:
+                raise HTTPException(status_code=413, detail="Each image or mask must be 10 MB or smaller.")
+            contents.append(data)
+        try:
+            return compare_aligned_leaf_masks(
+                baseline_image=contents[0], follow_up_image=contents[1],
+                baseline_mask=contents[2], follow_up_mask=contents[3],
+                baseline_date=baseline_date.isoformat(), follow_up_date=follow_up_date.isoformat(),
+                sequence_id=sequence_id, alignment_confirmed=alignment_confirmed,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+    finally:
+        for upload in uploads:
+            await upload.close()
 
 
 @app.post("/monitor/follow-up", tags=["monitoring"])
