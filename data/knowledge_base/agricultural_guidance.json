@@ -140,5 +140,68 @@
       "Before planting, consider soil solarization of the bed as described in the ICAR-CAFRI bulletin.",
       "Improve air circulation through the strawberry canopy and avoid prolonged leaf wetness where practical."
     ]
+  },
+  {
+    "id": "NIPHM-APPLE-BLACK-ROT-2014",
+    "title": "AESA Based IPM Package for Apple",
+    "crop": "Apple",
+    "disease": "Black rot",
+    "scope": "crop_disease",
+    "content": "Full text reviewed: National Institute of Plant Health Management (NIPHM), Government of India, AESA Based IPM Package for Apple (2014), pages 18 and 33. The disease section identifies black rot canker and describes purple leaf specks enlarging into circular lesions with purple margins and tan-to-brown centres; infected fruit may develop alternating black/brown concentric bands and black pycnidia. It notes 20–24°C and moist conditions as favourable and winter injury as a contributing factor. The dormant-stage management table lists careful pruning to avoid mechanical injury and biological control using Trichoderma viride or T. harzianum with neem cake. The source does not specify strain, formulation, dose, application protocol, or current product registration. Therefore no operational biological-treatment instruction or pesticide recommendation is authorized by this record.",
+    "tags": [
+      "apple",
+      "black rot",
+      "black rot canker",
+      "Botryosphaeria obtusa",
+      "India",
+      "NIPHM",
+      "pruning",
+      "Trichoderma",
+      "neem cake"
+    ],
+    "publisher": "National Institute of Plant Health Management (NIPHM), Government of India",
+    "url": "https://niphm.gov.in/IPMPackages/Apple.pdf",
+    "source_type": "official_government_ipm_package",
+    "region": "India",
+    "publication_year": 2014,
+    "retrieved_on": "2026-12-07",
+    "review_status": "reviewed_full_text",
+    "treatment_authorization": true,
+    "treatment_authorization_scope": "cultural_guidance_only",
+    "cultural_guidance": [
+      "During orchard pruning, use careful practices that avoid creating unnecessary mechanical wounds; the NIPHM apple IPM package identifies mechanical injury as a concern for black rot canker.",
+      "Do not apply Trichoderma products or neem-cake mixtures based on this record alone: NIPHM lists them as a biological-control option but does not provide a formulation, strain, dose, or application protocol. Confirm an appropriate locally registered product and method with a horticulture specialist first."
+    ]
+  },
+  {
+    "id": "UNH-APPLE-BLACK-ROT-SANITATION-2025",
+    "title": "Frogeye Leaf Spot and Black Rot on Apple",
+    "crop": "Apple",
+    "disease": "Black rot",
+    "scope": "crop_disease",
+    "content": "Full text reviewed: University of New Hampshire Extension, Frogeye Leaf Spot and Black Rot on Apple (2025). The source identifies Botryosphaeria obtusa (syn. Diplodia seriata), describes leaf, fruit, and canker symptoms, and recommends sanitation: remove leaf litter, mummified fruit, dead trees, and dead or dying infected limbs; prune cankered limbs during late fall to early spring. It also recommends maintaining tree health and reducing stress. This is New England guidance, not an India-specific pesticide label or spray recommendation; use only as corroborating cultural-management context and check local extension advice.",
+    "tags": [
+      "apple",
+      "black rot",
+      "frogeye leaf spot",
+      "Botryosphaeria obtusa",
+      "Diplodia seriata",
+      "sanitation",
+      "mummified fruit",
+      "canker pruning"
+    ],
+    "publisher": "University of New Hampshire Extension",
+    "url": "https://extension.unh.edu/resource/frogeye-leaf-spot-black-rot-apple-0",
+    "source_type": "university_extension_guidance",
+    "region": "New Hampshire, United States",
+    "publication_year": 2025,
+    "retrieved_on": "2026-12-07",
+    "review_status": "reviewed_full_text",
+    "treatment_authorization": true,
+    "treatment_authorization_scope": "cultural_guidance_only",
+    "cultural_guidance": [
+      "Remove mummified fruit and dead or dying infected limbs, and clear leaf litter where practical to reduce sources of infection; this sanitation advice comes from New Hampshire Extension and needs local adaptation.",
+      "Have cankered limbs assessed and prune only with appropriate orchard-pruning practice; the cited extension source describes pruning infected limbs in late fall to early spring in its own region, so do not copy its calendar directly to another climate."
+    ]
   }
 ]
