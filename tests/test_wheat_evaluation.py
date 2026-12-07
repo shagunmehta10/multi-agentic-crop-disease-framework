@@ -200,3 +200,28 @@ def test_empty_evaluation_has_null_descriptive_statistics(tmp_path):
         "count": 0, "mean": None, "median": None,
         "sample_std_dev": None, "min": None, "max": None,
     }
+
+
+def test_summary_statistics_exclude_undefined_relative_change(tmp_path):
+    from io import BytesIO
+    import numpy as np
+    from PIL import Image
+
+    first = _observation(tmp_path, "zero-base", 1, foreground=0)
+    second = _observation(tmp_path, "zero-follow", 4, foreground=8)
+    result = evaluate_wheat_manifest(_manifest(tmp_path, [first, second]))
+    summary = result["summary"]["all_pairs"]
+    assert summary["relative_change_percent"]["count"] == 0
+    assert summary["relative_change_undefined_zero_baseline_pairs"] == 1
+    assert summary["change_percentage_points"]["mean"] == 12.5
+
+
+def test_report_manifest_hash_changes_when_manifest_content_changes(tmp_path):
+    first = _observation(tmp_path, "hash-base", 1)
+    second = _observation(tmp_path, "hash-follow", 4)
+    manifest = _manifest(tmp_path, [first, second])
+    before = evaluate_wheat_manifest(manifest)["reproducibility"]["manifest_sha256"]
+    with manifest.open("a", encoding="utf-8") as stream:
+        stream.write("\\n")
+    after = evaluate_wheat_manifest(manifest)["reproducibility"]["manifest_sha256"]
+    assert before != after
