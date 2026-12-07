@@ -2,7 +2,7 @@
 
 An AI-driven decision-support prototype for early crop disease detection, environmental reasoning, personalized treatment recommendations, and disease progression monitoring.
 
-> **Project status:** foundational scaffold. The four-agent workflow is being implemented. Disease predictions and treatment recommendations must not be treated as validated agricultural advice until the model, knowledge sources, and evaluation are completed.
+> **Project status:** research prototype under active development. The repository includes a MobileNetV2 training/inference path, image-upload API, LangGraph agents, a conservative local evidence-retrieval baseline, NASA POWER weather access, and user-reported follow-up triage. Model training, external validation, disease-specific source curation, and image-based progression analysis remain outstanding. Do not treat predictions or outputs as validated agricultural advice.
 
 ## Objectives
 
@@ -25,12 +25,14 @@ Leaf image + crop/context details
               |
        Monitoring Agent <--- Follow-up image/observations
               |
-     Report + next-step recommendation
+     Expert review gate + source trace
               |
-   Worsening? -> reassess with Reasoning Agent
+       Monitoring Agent <--- dated follow-up
+              |
+   Worsening/uncertain? -> expert reassessment
 ```
 
-LangGraph coordinates the agents and shared workflow state. The vision model is planned with TensorFlow/Keras and OpenCV; the API uses FastAPI. Retrieval and vector storage will be added after the first end-to-end workflow is stable.
+LangGraph coordinates the agents and shared workflow state. The vision model uses TensorFlow/Keras MobileNetV2; the API uses FastAPI. A transparent keyword-retrieval baseline reads curated source records from JSON. Vector retrieval is not implemented yet.
 
 ## Planned datasets and data boundaries
 
