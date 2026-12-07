@@ -113,3 +113,8 @@ The retrieval layer is sparse lexical TF-IDF, not dense semantic embeddings. Rel
 ## PlantDoc external evaluation
 
 The PlantDoc evaluation pipeline is implemented at `scripts/evaluate_plantdoc.py` with dependency-light metric and data-validation logic in `crop_disease.services.plantdoc_evaluation`. It requires a trained MobileNetV2 model, the exact training class-name order, and an explicitly reviewed mapping from PlantDoc source labels to model classes. It reports per-class precision/recall/F1, supported-class macro-F1, weighted metrics, confusion matrix, exclusions, and input checksums. See [docs/plantdoc-evaluation.md](docs/plantdoc-evaluation.md). The standard CI tests use synthetic fixtures; they do not download PlantDoc, train a model, or establish external-domain accuracy.
+
+
+## Reproducible MobileNetV2 training
+
+The PlantVillage training entry point is `scripts/train_vision.py`. It validates all three split folders and class directories, fixes Python/NumPy/TensorFlow seeds, requests deterministic TensorFlow operations where supported, saves the best validation-loss checkpoint, and writes training history plus per-class test metrics and a confusion matrix. Evaluation metadata includes a content-based SHA-256 fingerprint of exported images and checksums for the model, class list, dataset metadata, and training history. Install `requirements-ml.txt` separately from core dependencies. See [docs/vision-training.md](docs/vision-training.md). Training and external PlantDoc evaluation must be executed locally; passing CI tests does not mean a model was trained or evaluated.
