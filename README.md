@@ -84,3 +84,11 @@ tests/          # Automated tests
 ## License
 
 The project code is released under the MIT License. Dataset licences and terms are separate and must be followed independently.
+
+## Evidence retrieval and recommendation safeguards
+
+The prototype includes a small local JSON knowledge base and transparent keyword retrieval. Each record carries a publisher, source URL, region, source type, and scope. General integrated-pest-management guidance is explicitly distinguished from crop/disease-specific evidence. General guidance cannot unlock a disease-specific treatment recommendation.
+
+The initial knowledge base contains general FAO IPM context and an ICAR-NRIIPM Haryana extension-resource index. The ICAR index is a directory of crop folders, not itself a disease-specific treatment source. Disease-specific recommendations remain blocked until the relevant publication is obtained, reviewed, and entered as a structured source record. Any treatment output requires expert review; the current treatment agent does not generate pesticide rates or chemical prescriptions.
+
+The retrieval layer is a transparent baseline, not semantic/vector RAG yet. It should be evaluated for relevance and expanded with verified local extension publications before being described as a comprehensive agricultural knowledge system.
