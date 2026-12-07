@@ -1,0 +1,108 @@
+from io import BytesIO
+import csv
+import json
+
+from PIL import Image
+
+from crop_disease.services.wheat_evaluation import evaluate_wheat_manifest
+
+
+def _png(path, mode, color, size=(8, 8)):
+    image = Image.new(mode, size, color)
+    image.save(path, format="PNG")
+
+
+def _manifest(tmp_path, rows):
+    path = tmp_path / "wheat_manifest.csv"
+    fields = ["sequence_id", "observation_date", "image_path", "mask_path", "alignment_confirmed"]
+    with path.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(stream, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(rows)
+    return path
+
+
+def _observation(tmp_path, name, day, foreground=8, confirmed="true"):
+    image_path = tmp_path / f"{name}.png"
+    mask_path = tmp_path / f"{name}_mask.png"
+    _png(image_path, "RGB", (20, 100, 20))
+    mask = Image.new("L", (8, 8), 0)
+    for index in range(foreground):
+        mask.putpixel((index % 8, index // 8), 255)
+    mask.save(mask_path)
+    return {
+        "sequence_id": "wheat-01",
+        "observation_date": f"2026-12-{day:02d}",
+        "image_path": image_path.name,
+        "mask_path": mask_path.name,
+        "alignment_confirmed": confirmed,
+    }
+
+
+def test_evaluates_adjacent_observations_and_reports_mask_measurements(tmp_path):
+    rows = [
+        _observation(tmp_path, "base", 1, foreground=8),
+        _observation(tmp_path, "follow", 4, foreground=16),
+        _observation(tmp_path, "last", 8, foreground=24),
+    ]
+    result = evaluate_wheat_manifest(_manifest(tmp_path, rows))
+    assert result["metadata"]["paired_comparisons"] == 2
+    assert result["comparisons"][0]["measurement"]["mask_measurements"]["change_percentage_points"] == 12.5
+    assert result["comparisons"][1]["baseline_row"] == 3
+    assert "not validated disease severity" in " ".join(result["limitations"])
+
+
+def test_excludes_unconfirmed_and_missing_files_with_reasons(tmp_path):
+    good = _observation(tmp_path, "good", 1)
+    unconfirmed = _observation(tmp_path, "unconfirmed", 4, confirmed="false")
+    missing = _observation(tmp_path, "missing", 8)
+    missing["image_path"] = "does-not-exist.png"
+    result = evaluate_wheat_manifest(_manifest(tmp_path, [good, unconfirmed, missing]))
+    reasons = {item["reason"] for item in result["excluded_rows"]}
+    assert "alignment_not_confirmed" in reasons
+    assert "image_or_mask_file_missing" in reasons
+    assert result["metadata"]["paired_comparisons"] == 0
+
+
+def test_rejects_non_binary_masks(tmp_path):
+    row = _observation(tmp_path, "badmask", 1)
+    mask = Image.new("L", (8, 8), 0)
+    mask.putpixel((0, 0), 127)
+    mask.save(tmp_path / row["mask_path"])
+    result = evaluate_wheat_manifest(_manifest(tmp_path, [row]))
+    assert result["excluded_rows"][0]["reason"] == "mask_not_binary_0_255"
+
+
+def test_excludes_sequence_with_duplicate_dates(tmp_path):
+    rows = [
+        _observation(tmp_path, "one", 1),
+        _observation(tmp_path, "two", 1),
+    ]
+    result = evaluate_wheat_manifest(_manifest(tmp_path, rows))
+    assert result["metadata"]["paired_comparisons"] == 0
+    assert result["excluded_sequences"][0]["reason"] == "duplicate_observation_date_within_sequence"
+
+
+def test_requires_explicit_manifest_schema(tmp_path):
+    path = tmp_path / "bad.csv"
+    path.write_text("sequence_id,observation_date\na,2026-12-01\n", encoding="utf-8")
+    try:
+        evaluate_wheat_manifest(path)
+    except ValueError as exc:
+        assert "missing required columns" in str(exc)
+    else:
+        raise AssertionError("Expected missing manifest columns to fail")
+
+
+def test_rejects_path_escape_outside_manifest_directory(tmp_path):
+    outside = tmp_path.parent / "outside.png"
+    _png(outside, "RGB", (1, 2, 3))
+    row = {
+        "sequence_id": "wheat-escape",
+        "observation_date": "2026-12-01",
+        "image_path": "../outside.png",
+        "mask_path": "../outside.png",
+        "alignment_confirmed": "true",
+    }
+    result = evaluate_wheat_manifest(_manifest(tmp_path, [row]))
+    assert result["excluded_rows"][0]["reason"] == "path_outside_manifest_directory"
