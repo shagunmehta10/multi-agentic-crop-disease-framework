@@ -1,12 +1,24 @@
-"""FastAPI entry point."""
+"""FastAPI entry point for the crop-disease research prototype."""
 from datetime import date
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+
 import httpx
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 from crop_disease import __version__
+from crop_disease.agents.vision import _model_paths
 from crop_disease.services.weather import fetch_daily_weather
 from crop_disease.workflow import workflow
 
-app = FastAPI(title="Multi-Agentic Crop Disease Framework", description="Research prototype for crop disease detection and decision support.", version=__version__)
+app = FastAPI(
+    title="Multi-Agentic Crop Disease Framework",
+    description="Research prototype for crop disease detection and decision support.",
+    version=__version__,
+)
+
+MAX_IMAGE_BYTES = 10 * 1024 * 1024
+ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "image/webp"}
+ALLOWED_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp"}
 
 
 @app.get("/health", tags=["system"])
@@ -16,7 +28,65 @@ def health():
 
 @app.get("/workflow/status", tags=["workflow"])
 def workflow_status():
-    return {"agents": ["vision", "reasoning", "treatment", "monitoring"], "orchestrator": "LangGraph", "vision_model": "not_configured", "recommendations_enabled": False}
+    model_path, class_path = _model_paths()
+    configured = model_path.is_file() and class_path.is_file()
+    return {
+        "agents": ["vision", "reasoning", "treatment", "monitoring"],
+        "orchestrator": "LangGraph",
+        "vision_model": "configured" if configured else "not_configured",
+        "recommendations_enabled": False,
+    }
+
+
+@app.post("/diagnose", tags=["diagnosis"])
+async def diagnose_leaf(
+    image: UploadFile = File(...),
+    crop_name: str | None = Form(default=None),
+    growth_stage: str | None = Form(default=None),
+    location: str | None = Form(default=None),
+    observation_date: date | None = Form(default=None),
+):
+    """Run a leaf image through the workflow; no advice is generated without evidence."""
+    content_type = (image.content_type or "").lower()
+    suffix = Path(image.filename or "").suffix.lower()
+    if content_type not in ALLOWED_CONTENT_TYPES or suffix not in ALLOWED_SUFFIXES:
+        raise HTTPException(status_code=415, detail="Upload a JPG, PNG, or WebP image.")
+
+    content = await image.read(MAX_IMAGE_BYTES + 1)
+    if not content:
+        raise HTTPException(status_code=400, detail="The uploaded image is empty.")
+    if len(content) > MAX_IMAGE_BYTES:
+        raise HTTPException(status_code=413, detail="Image must be 10 MB or smaller.")
+
+    temporary_path: str | None = None
+    try:
+        # Verify actual image bytes instead of trusting the filename or MIME type.
+        from PIL import Image, UnidentifiedImageError
+        import io
+
+        try:
+            with Image.open(io.BytesIO(content)) as candidate:
+                candidate.verify()
+        except (UnidentifiedImageError, OSError) as exc:
+            raise HTTPException(status_code=400, detail="The uploaded file is not a valid image.") from exc
+
+        with NamedTemporaryFile(prefix="crop-leaf-", suffix=suffix, delete=False) as temp:
+            temp.write(content)
+            temporary_path = temp.name
+
+        result = workflow.invoke({
+            "image_path": temporary_path,
+            "crop_name": crop_name,
+            "growth_stage": growth_stage,
+            "location": location,
+            "observation_date": observation_date.isoformat() if observation_date else None,
+            "messages": [],
+        })
+        return result
+    finally:
+        if temporary_path:
+            Path(temporary_path).unlink(missing_ok=True)
+        await image.close()
 
 
 @app.post("/workflow/demo", tags=["workflow"])
@@ -26,7 +96,12 @@ def workflow_demo():
 
 
 @app.get("/weather/daily", tags=["environment"])
-async def daily_weather(latitude: float = Query(..., ge=-90, le=90), longitude: float = Query(..., ge=-180, le=180), start_date: date = Query(...), end_date: date = Query(...)):
+async def daily_weather(
+    latitude: float = Query(..., ge=-90, le=90),
+    longitude: float = Query(..., ge=-180, le=180),
+    start_date: date = Query(...),
+    end_date: date = Query(...),
+):
     """Fetch NASA POWER context for caller-supplied coordinates and dates."""
     if start_date > end_date:
         raise HTTPException(status_code=422, detail="start_date must be on or before end_date")
