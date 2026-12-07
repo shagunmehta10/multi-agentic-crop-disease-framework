@@ -1,5 +1,4 @@
 """Transparent TF-IDF retrieval over curated agricultural source records.
-
 TF-IDF produces sparse lexical vectors, not dense semantic embeddings. Source
 scope and provenance are preserved so general guidance cannot unlock a
 crop/disease-specific treatment path.
@@ -74,8 +73,6 @@ def _retrieve_chroma(
     store = Chroma(
         collection_name="agricultural_guidance",
         persist_directory=str(persist_directory),
-        # Chroma's default embedding function uses its local ONNX MiniLM model.
-        # No external API key or hosted embedding service is required.
     )
 
     # Upsert by stable source ID so edits to the curated JSON are reflected.
@@ -94,17 +91,21 @@ def _retrieve_chroma(
         ids=[item["id"] for item in docs],
     )
 
-    matches = store.similarity_search_with_relevance_scores(query, k=top_k)
+    # Chroma returns distances here, not normalized relevance scores. Convert
+    # them to a bounded monotonic score rather than using LangChain's cosine
+    # relevance conversion, which can produce negative values for this store.
+    matches = store.similarity_search_with_score(query, k=top_k)
     by_id = {item["id"]: item for item in docs}
     results = []
-    for document, score in matches:
+    for document, distance in matches:
         source_id = document.metadata.get("id")
         source = by_id.get(source_id)
         if source is None:
             continue
+        nonnegative_distance = max(0.0, float(distance))
         results.append({
             **source,
-            "retrieval_score": round(float(score), 6),
+            "retrieval_score": round(1.0 / (1.0 + nonnegative_distance), 6),
             "retrieval_method": "chroma_minilm_onnx",
         })
     return results
