@@ -2,7 +2,7 @@
 
 An AI-driven decision-support prototype for early crop disease detection, environmental reasoning, personalized treatment recommendations, and disease progression monitoring.
 
-> **Project status:** research prototype under active development. The repository includes a MobileNetV2 training/inference path, image-upload API, LangGraph agents, TF-IDF source retrieval, NASA POWER weather access, and dated user-reported follow-up triage. The classifier still requires local training and independent field-image evaluation. The knowledge base contains a small set of official/research source records; some are abstract-level only and do not authorize prescriptions. Paired aligned symptom-mask measurement is available as an experimental endpoint; automated segmentation and field-validated progression analysis remain outstanding. Do not treat predictions or outputs as validated agricultural advice.
+> **Project status:** research prototype. The repository now includes a simple web dashboard served by FastAPI, SQLite case history, a MobileNetV2 inference path, four LangGraph agents, TF-IDF source retrieval, NASA POWER weather access, and follow-up monitoring utilities. A MobileNetV2 model was trained on PlantVillage (38 classes) and achieved 94.67% accuracy on its held-out PlantVillage test split. The model weights are local-only and excluded from Git; add the trained `.keras` file to the deployment environment before expecting live image predictions. PlantVillage is controlled-image data, so field performance is not established. The small knowledge base does not authorize pesticide prescriptions. Do not treat predictions or outputs as validated agricultural advice.
 
 ## Objectives
 
@@ -59,9 +59,9 @@ pip install -r requirements.txt
 uvicorn crop_disease.api:app --reload
 ```
 
-Then open http://127.0.0.1:8000/docs.
+Open http://127.0.0.1:8000/ for the dashboard or http://127.0.0.1:8000/docs for the API reference.
 
-The API exposes health, workflow status, NASA POWER weather retrieval, a validated image-upload endpoint (`POST /diagnose`), and an experimental paired symptom-mask measurement endpoint (`POST /monitor/compare-aligned-masks`). The diagnosis endpoint accepts JPG, PNG, and WebP uploads up to 10 MB. It returns an explicit `vision_model_not_configured` status until the locally trained model and class-name file are present; it does not fabricate predictions. Open `/docs` to try the endpoints.
+The dashboard is served at `/`. It supports leaf-image upload, optional crop and location context, a structured agent report, and saved case history. The API also exposes health, workflow status, NASA POWER weather retrieval, `POST /diagnose`, `GET /cases`, `GET /cases/{case_id}`, and the experimental paired symptom-mask measurement endpoint. Diagnosis uploads accept JPG, PNG, and WebP up to 10 MB. SQLite records are stored locally at `data/crop_disease.db` by default; set `CROP_DISEASE_DB_PATH` to use a persistent deployment volume. Set `CROP_DISEASE_MODEL_PATH` and `CROP_DISEASE_CLASS_NAMES_PATH` when model files are stored outside the repository.
 
 ## Repository layout
 
@@ -125,7 +125,7 @@ Training validates the exported dataset metadata before fitting and generates a 
 
 ## Vision model status and responsible use
 
-The MobileNetV2 implementation is ready for local training, but trained weights and empirical performance metrics have not yet been produced. Its softmax output is an uncalibrated score, not a disease probability or severity measure. Review [the model card](docs/model-card-mobilenetv2.md) before interpreting predictions. Field validation and external PlantDoc evaluation remain pending.
+The MobileNetV2 model was trained locally on the PlantVillage color dataset (38 classes; 54,305 images across train/validation/test) and achieved 94.67% accuracy on the held-out PlantVillage test split. The model weights (`models/plant_disease_mobilenetv2.keras`) are intentionally excluded from Git due to file size; the exact class order is committed at `models/class_names.json`, and evaluation metrics are recorded in `models/evaluation_metrics.json`. Place the `.keras` file in the configured model path for inference. Its softmax output is an uncalibrated score, not a disease probability or severity measure. The PlantVillage test split is controlled-image data; field validation and external PlantDoc evaluation remain pending. Review [the model card](docs/model-card-mobilenetv2.md) before interpreting predictions.
 
 
 ## Structured diagnosis and evidence reports
