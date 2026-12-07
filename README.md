@@ -118,3 +118,6 @@ The PlantDoc evaluation pipeline is implemented at `scripts/evaluate_plantdoc.py
 ## Reproducible MobileNetV2 training
 
 The PlantVillage training entry point is `scripts/train_vision.py`. It validates all three split folders and class directories, fixes Python/NumPy/TensorFlow seeds, requests deterministic TensorFlow operations where supported, saves the best validation-loss checkpoint, and writes training history plus per-class test metrics and a confusion matrix. Evaluation metadata includes a content-based SHA-256 fingerprint of exported images and checksums for the model, class list, dataset metadata, and training history. Install `requirements-ml.txt` separately from core dependencies. See [docs/vision-training.md](docs/vision-training.md). Training and external PlantDoc evaluation must be executed locally; passing CI tests does not mean a model was trained or evaluated.
+
+
+Training validates the exported dataset metadata before fitting and generates a `training_curves.png` plot alongside the model, class list, CSV history and evaluation JSON. See [the training guide](docs/vision-training.md).
