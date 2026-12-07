@@ -11,7 +11,7 @@ from pathlib import Path
 
 IMAGE_SUFFIXES = {".jpg", ".jpeg"}
 SEQUENCE_PATTERN = re.compile(r"^ESWW\d+_\d+$")
-FIELDS = ["sequence_id", "observation_date", "image_path", "mask_path", "alignment_confirmed"]
+FIELDS = ["sequence_id", "observation_date", "image_path", "mask_path", "alignment_confirmed", "mask_encoding"]
 
 
 def sequence_id_from_filename(path: Path) -> str:
@@ -37,7 +37,7 @@ def observation_date_from_path(path: Path) -> str:
     return parsed.isoformat()
 
 
-def build_manifest(raw_root: Path, aligned_mask_root: Path, manifest_path: Path, alignment_confirmed: bool = False) -> dict:
+def build_manifest(raw_root: Path, aligned_mask_root: Path, manifest_path: Path, alignment_confirmed: bool = False, mask_encoding: str = "eth_sympathique_6class_scaled_0_255") -> dict:
     raw_root = raw_root.resolve()
     aligned_mask_root = aligned_mask_root.resolve()
     manifest_path = manifest_path.resolve()
@@ -70,6 +70,7 @@ def build_manifest(raw_root: Path, aligned_mask_root: Path, manifest_path: Path,
             "image_path": Path(os.path.relpath(image, manifest_path.parent)).as_posix(),
             "mask_path": Path(os.path.relpath(matches[0], manifest_path.parent)).as_posix(),
             "alignment_confirmed": "true" if alignment_confirmed else "false",
+            "mask_encoding": mask_encoding,
         })
 
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
@@ -83,6 +84,7 @@ def build_manifest(raw_root: Path, aligned_mask_root: Path, manifest_path: Path,
         "raw_root": str(raw_root),
         "aligned_mask_root": str(aligned_mask_root),
         "alignment_confirmation_supplied": alignment_confirmed,
+        "mask_encoding": mask_encoding,
         "candidate_manifest": str(manifest_path),
         "matched_observations": len(rows),
         "unique_sequences": len(counts),
