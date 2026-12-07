@@ -17,3 +17,10 @@ The weather endpoint retrieves NASA POWER daily temperature (T2M), relative humi
 - Recommendations: evidence traceability, expert review, safety checks, and relevance.
 - Monitoring: progression agreement on the wheat sequence dataset, with its crop-specific limitation clearly reported.
 - Workflow: node routing, missing-input handling, and API tests.
+
+
+## Image inference API
+
+`POST /diagnose` accepts a JPG, PNG, or WebP leaf image (maximum 10 MB) plus optional crop name, growth stage, location, and observation date. The API checks the declared media type, extension, file size, and image bytes before passing a temporary file to the LangGraph workflow. The temporary file is removed after the workflow returns. Until a trained model and matching class-name file exist, the Vision Agent returns a model-not-configured state and downstream reasoning/treatment is not run.
+
+The API's weather endpoint remains separate: callers must supply coordinates and dates explicitly. Weather observations are not inferred from the leaf image.
