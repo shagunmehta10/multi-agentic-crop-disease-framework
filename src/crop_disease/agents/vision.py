@@ -52,7 +52,7 @@ def vision_agent(state: CropWorkflowState) -> CropWorkflowState:
     if not model_path.is_file() or not class_path.is_file():
         return {
             "status": "vision_model_not_configured",
-            "messages": ["Image received, but the trained model or class-name file is missing. No prediction was generated."],
+            "messages": ["Image received, but the trained model or class-name file is missing. No disease prediction was generated."],
         }
 
     try:
