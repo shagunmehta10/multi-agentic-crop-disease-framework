@@ -100,3 +100,32 @@ async def test_workflow_stops_when_treatment_gate_returns_no_plan(monkeypatch):
     monkeypatch.setattr(workflow_module, "monitoring_agent", fail_monitoring)
     result = await build_workflow().ainvoke({"image_path": "synthetic.png", "messages": []})
     assert result["status"] == "treatment_blocked"
+
+
+@pytest.mark.asyncio
+async def test_workflow_preserves_blocked_treatment_status(monkeypatch):
+    import crop_disease.workflow as workflow_module
+
+    def fake_vision(state):
+        return {"diagnosis": {"crop": "Tomato", "disease": "Early blight"}, "messages": []}
+
+    async def fake_reasoning(state):
+        return {"evidence_status": "disease_specific_evidence_available", "messages": []}
+
+    def blocked_treatment(state):
+        return {
+            "status": "treatment_blocked",
+            "treatment_plan": {"status": "treatment_blocked", "requires_expert_review": True},
+            "messages": ["No verified source."],
+        }
+
+    def fail_monitoring(state):
+        raise AssertionError("Monitoring must not overwrite a blocked treatment status.")
+
+    monkeypatch.setattr(workflow_module, "vision_agent", fake_vision)
+    monkeypatch.setattr(workflow_module, "reasoning_agent", fake_reasoning)
+    monkeypatch.setattr(workflow_module, "treatment_agent", blocked_treatment)
+    monkeypatch.setattr(workflow_module, "monitoring_agent", fail_monitoring)
+    result = await build_workflow().ainvoke({"image_path": "synthetic.png", "messages": []})
+    assert result["status"] == "treatment_blocked"
+    assert result["treatment_plan"]["status"] == "treatment_blocked"
