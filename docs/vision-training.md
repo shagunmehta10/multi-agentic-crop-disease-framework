@@ -74,3 +74,8 @@ The script sets Python, NumPy, and TensorFlow seeds and requests deterministic T
 - Out-of-memory errors: lower \`--batch-size\` to 8 or 16.
 
 Set \`CROP_DISEASE_MODEL_PATH\` and optionally \`CROP_DISEASE_CLASS_NAMES_PATH\` to load a model from another location. Do not commit raw datasets, model weights, or generated evaluation artifacts.
+
+
+## Experiment tracking
+
+Every training run writes a unique JSON manifest under `models/experiments/`. The manifest includes a UUID run ID, UTC creation time, optional source revision (`GITHUB_SHA` or `GIT_COMMIT`), dataset inventory fingerprint, metadata checksum, class order, training parameters, runtime versions, and SHA-256 checksums/sizes for the model, class list, history, plot and metrics report. The evaluation JSON links to the manifest by run ID. Preserve the complete `models/` output directory when archiving an experiment. A manifest proves recorded file identity, not dataset authenticity or scientific validity.
