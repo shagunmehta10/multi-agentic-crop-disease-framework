@@ -81,3 +81,49 @@ def test_workflow_demo_returns_structured_case_report():
     assert payload["case_report"]["schema_version"] == "1.0"
     assert payload["case_report"]["diagnosis"] is None
     assert payload["case_report"]["limitations"]
+
+
+def test_diagnose_rejects_extension_that_disagrees_with_image_bytes():
+    response = client.post(
+        "/diagnose",
+        files={"image": ("leaf.jpg", _png_bytes(), "image/jpeg")},
+    )
+    assert response.status_code == 415
+
+
+def test_diagnose_rejects_mime_type_that_disagrees_with_extension():
+    response = client.post(
+        "/diagnose",
+        files={"image": ("leaf.png", _png_bytes(), "image/jpeg")},
+    )
+    assert response.status_code == 415
+
+
+def test_diagnose_rejects_image_exceeding_pixel_limit(monkeypatch):
+    import crop_disease.api as api_module
+
+    monkeypatch.setattr(api_module, "MAX_IMAGE_PIXELS", 100)
+    response = client.post(
+        "/diagnose",
+        files={"image": ("leaf.png", _png_bytes(), "image/png")},
+    )
+    assert response.status_code == 413
+
+
+def test_monitor_rejects_image_with_invalid_declared_format():
+    response = client.post(
+        "/monitor/compare-aligned-masks",
+        files={
+            "baseline_image": ("baseline.jpg", _png_bytes(), "image/jpeg"),
+            "follow_up_image": ("followup.png", _png_bytes(), "image/png"),
+            "baseline_mask": ("baseline-mask.png", _png_bytes(), "image/png"),
+            "follow_up_mask": ("followup-mask.png", _png_bytes(), "image/png"),
+        },
+        data={
+            "baseline_date": "2026-01-01",
+            "follow_up_date": "2026-01-02",
+            "sequence_id": "wheat-001",
+            "alignment_confirmed": "true",
+        },
+    )
+    assert response.status_code == 415
