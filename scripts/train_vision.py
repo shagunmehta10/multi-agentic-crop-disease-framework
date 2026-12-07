@@ -65,6 +65,32 @@ def main() -> None:
     if len(class_names) < 2:
         raise SystemExit("At least two classes are required for classification.")
 
+    # Validate export metadata before allocating a model or starting expensive training.
+    dataset_metadata_path = args.data / "dataset_metadata.json"
+    dataset_metadata = None
+    if dataset_metadata_path.is_file():
+        try:
+            dataset_metadata = json.loads(dataset_metadata_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise SystemExit(f"Could not read dataset_metadata.json: {exc}") from exc
+        if not isinstance(dataset_metadata, dict):
+            raise SystemExit("dataset_metadata.json must contain a JSON object.")
+        declared_classes = dataset_metadata.get("class_names")
+        if declared_classes is not None and declared_classes != class_names:
+            raise SystemExit(
+                "dataset_metadata.json class_names do not match the sorted split directories; "
+                "re-run the dataset export or correct its metadata before training."
+            )
+        declared_counts = dataset_metadata.get("counts")
+        if isinstance(declared_counts, dict):
+            for split, actual_count in split_summary["totals"].items():
+                declared_count = declared_counts.get(split)
+                if declared_count is not None and declared_count != actual_count:
+                    raise SystemExit(
+                        f"dataset_metadata.json count for {split} ({declared_count}) "
+                        f"does not match actual image count ({actual_count})."
+                    )
+
     random.seed(args.seed)
     np.random.seed(args.seed)
     tf.keras.utils.set_random_seed(args.seed)
@@ -145,18 +171,6 @@ def main() -> None:
 
     class_file = args.output.parent / "class_names.json"
     class_file.write_text(json.dumps(class_names, indent=2), encoding="utf-8")
-    dataset_metadata_path = args.data / "dataset_metadata.json"
-    dataset_metadata = (
-        json.loads(dataset_metadata_path.read_text(encoding="utf-8"))
-        if dataset_metadata_path.is_file() else None
-    )
-    if dataset_metadata is not None:
-        declared_classes = dataset_metadata.get("class_names")
-        if declared_classes is not None and declared_classes != class_names:
-            raise SystemExit(
-                "dataset_metadata.json class_names do not match the sorted split directories; "
-                "re-run the dataset export or correct its metadata before training."
-            )
     metrics = {
         "schema_version": "1.0",
         "model": "MobileNetV2 transfer learning; ImageNet backbone frozen",
@@ -204,7 +218,7 @@ def main() -> None:
         },
         "limitations": [
             "PlantVillage contains controlled images; test metrics do not establish field performance.",
-            "The inventory SHA-256 fingerprints relative paths and file sizes, not the full image bytes.",
+            "The inventory SHA-256 fingerprints relative paths, file sizes, and full image-content hashes; it does not prove dataset authenticity.",
             "Reproducibility can vary across hardware, TensorFlow builds, and nondeterministic kernels despite fixed seeds.",
             "The external PlantDoc evaluation must be run separately using a reviewed class mapping.",
         ],
