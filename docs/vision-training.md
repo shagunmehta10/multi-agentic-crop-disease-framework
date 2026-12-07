@@ -37,13 +37,13 @@ The downloader preserves the upstream test split and carves validation from the 
 First run a short smoke test:
 
 \`\`\`powershell
-python scripts/train_vision.py --epochs 2 --batch-size 16 --seed 42
+python scripts/train_vision.py --data ".\data\processed\plantvillage" --epochs 2 --batch-size 16 --seed 42
 \`\`\`
 
 Then run the longer baseline after confirming the environment:
 
 \`\`\`powershell
-python scripts/train_vision.py --epochs 10 --batch-size 32 --seed 42 --learning-rate 0.001 --patience 3
+python scripts/train_vision.py --data ".\data\processed\plantvillage" --epochs 10 --batch-size 32 --seed 42 --learning-rate 0.001 --patience 3
 \`\`\`
 
 Optional arguments: \`--data\`, \`--output\`, \`--epochs\`, \`--batch-size\`, \`--seed\`, \`--learning-rate\`, and \`--patience\`.
@@ -55,9 +55,10 @@ By default, outputs are written under \`models/\`:
 - \`plant_disease_mobilenetv2.keras\`: best validation-loss checkpoint.
 - \`class_names.json\`: exact ordered output class names for inference.
 - \`training_history.csv\`: per-epoch training and validation loss/accuracy.
-- \`evaluation_metrics.json\`: test loss/accuracy, per-class precision/recall/F1/support, confusion matrix, class order, split counts, dataset fingerprint, dataset metadata checksum, environment versions, training parameters, model checksum, class-name checksum, and training-history checksum.
+- \`training_curves.png\`: training and validation loss/accuracy plots.
+- \`evaluation_metrics.json\`: test loss/accuracy, per-class precision/recall/F1/support, confusion matrix, class order, split counts, dataset fingerprint, dataset metadata checksum, environment versions, training parameters, and artifact checksums.
 
-The dataset fingerprint hashes every supported image's content as well as its relative path and size. This is stronger than a filename-only inventory, but requires reading all image bytes before training. It is a byte-integrity fingerprint, not proof of dataset authenticity.
+The dataset fingerprint hashes every supported image's content as well as its relative path and size. This requires reading all image bytes before training. It is a byte-integrity fingerprint, not proof of dataset authenticity.
 
 ## Evaluation caveats
 
@@ -69,7 +70,7 @@ The script sets Python, NumPy, and TensorFlow seeds and requests deterministic T
 
 - TensorFlow import errors: use Python 3.12 and install \`requirements-ml.txt\` in the active environment.
 - Missing split or class folders: rerun the downloader and inspect \`data/processed/plantvillage/dataset_metadata.json\`.
-- Metadata class names disagree with directories: do not silently edit class order; rebuild the dataset export or reconcile the metadata.
+- Metadata class names or counts disagree with directories: do not silently edit class order; rebuild the dataset export or reconcile its metadata.
 - Out-of-memory errors: lower \`--batch-size\` to 8 or 16.
 
 Set \`CROP_DISEASE_MODEL_PATH\` and optionally \`CROP_DISEASE_CLASS_NAMES_PATH\` to load a model from another location. Do not commit raw datasets, model weights, or generated evaluation artifacts.
