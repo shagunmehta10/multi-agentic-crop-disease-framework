@@ -36,3 +36,13 @@ These are portals or knowledge publishers, not one unified row-level training da
 ## Data boundaries
 
 PlantVillage and PlantDoc are image datasets and do not provide dependable matching soil/weather observations for every image. The ETH wheat dataset is valuable for longitudinal wheat research but cannot establish progression for all crops. The Zenodo candidate is the first source to inspect for tabular soil-weather-disease modelling; no performance claim should be made before validation.
+
+
+## Context and evidence knowledge sources
+
+- [Crop Disease Q&A (IXR)](https://huggingface.co/datasets/ixrbhii/crop-disease-qa): 9,076 question-answer records for 42 crops under CC BY 4.0. Its dataset card says 8,844 detailed records for 16 crops were authored from published extension material, while 26 additional crops have symptom descriptions only. The source documents are not bundled. Treat as a retrieval candidate; corroborate management and chemical claims with official regional sources.
+- [CABI PlantwisePlus Knowledge Bank](https://plantwiseplusknowledgebank.org/): expert-authored technical factsheets, farmer factsheets and pest-management decision guides, including country-specific resources. Free access does not automatically mean bulk redistribution rights; check terms for each item.
+- [ICAR-IASRI Rice and Maize Image Dataset](https://aikosh.indiaai.gov.in/home/datasets/details/crop_disease_and_insect_pest_image_dataset_for_rice_and_maize.html): official field-image candidate under the ICAR Data Use License. Download and inspect before use.
+- [ICAR digital agricultural resources](https://icar.org.in/en/technologies-and-knowledge-resources): institutional crop knowledge portals and expert systems.
+- [FAO IPM guidance (2025)](https://www.fao.org/science-technology-and-innovation/resources/publications/guidance-on-integrated-pest-management-for-the-world-s-major-crop-pests-and-diseases/en): global IPM context, not a substitute for crop-, disease- and region-specific instructions.
+
