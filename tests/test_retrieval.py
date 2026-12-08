@@ -58,27 +58,24 @@ def test_top_k_must_be_positive():
         raise AssertionError("Expected ValueError")
 
 
-def test_only_full_text_reviewed_records_can_authorize_treatment():
+def test_unreviewed_crop_disease_sources_cannot_authorize_treatment():
     from crop_disease.agents.treatment import treatment_agent
 
-    documents = load_documents()
-    disease_sources = [item for item in documents if item.get("scope") == "crop_disease"]
-    assert disease_sources
-    assert all(
-        (item.get("treatment_authorization") is True and item.get("review_status") == "reviewed_full_text")
-        or item.get("treatment_authorization") is False
-        for item in disease_sources
-    )
-    strawberry = next(item for item in disease_sources if item["crop"] == "Strawberry")
+    card = {
+        **_doc("context", "Tomato early blight knowledge card", "crop_disease", "Tomato", "Early blight"),
+        "dataset_source": "PlantExpertVQA",
+        "treatment_authorization": False,
+        "review_status": "dataset_expert_review_reported_card_level_local_review_pending",
+    }
     result = treatment_agent({
-        "diagnosis": {"crop": "Strawberry", "disease": "Leaf scorch"},
+        "diagnosis": {"crop": "Tomato", "disease": "Early blight"},
         "evidence_status": "disease_specific_evidence_available",
-        "retrieved_evidence": [strawberry],
+        "retrieved_evidence": [card],
     })
-    assert result["status"] == "treatment_requires_review"
-    assert result["treatment_plan"]["draft"]["type"] == "cultural_guidance_only"
-    assert len(result["treatment_plan"]["draft"]["items"]) >= 3
-    assert result["treatment_plan"]["chemical_dosages_generated"] is False
+    assert result["status"] == "treatment_blocked"
+    assert result["treatment_plan"]["draft"] is None
+    assert result["treatment_plan"]["requires_expert_review"] is True
+
 
 import json
 from crop_disease.services.retrieval import load_plant_expert_cards, retrieve_evidence
