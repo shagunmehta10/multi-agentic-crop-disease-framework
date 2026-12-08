@@ -13,7 +13,6 @@ from typing import Any
 
 from huggingface_hub import HfApi, hf_hub_download
 from PIL import Image
-import pyarrow.parquet as pq
 
 DATASET_ID = "geraldmc/plantvillage-tiny"
 DATASET_REVISION = "v0.1.0"
@@ -35,6 +34,10 @@ def bootstrap_plantvillage_test_sample(
     allowed = set(class_names)
     if not allowed:
         raise ValueError("model class_names.json is empty")
+
+    # Import the Parquet engine only when bootstrap is actually needed. This
+    # keeps normal API startup and local-dataset runs lighter on the free tier.
+    import pyarrow.parquet as pq
 
     api = HfApi()
     files = api.list_repo_files(
