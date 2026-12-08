@@ -54,15 +54,14 @@ def test_report_only_exposes_valid_deduplicated_source_citations():
     assert "javascript:" not in str(report)
 
 
-def test_report_marks_follow_up_as_user_reported_and_weather_as_context():
+def test_report_keeps_follow_up_user_reported_without_weather_context():
     report = build_case_report({
         "status": "follow_up_recorded",
         "weather_context": {"latitude": 30.7, "longitude": 76.7},
         "follow_up": {"observed_on": "2026-12-06", "reported_trend": "worsening"},
         "messages": ["Review requested."],
     })
-    assert report["weather"]["available"] is True
-    assert "does not establish disease causation" in report["weather"]["interpretation"]
+    assert "weather" not in report
     assert report["follow_up"]["source"] == "user_reported"
     assert "not an automated image comparison" in report["follow_up"]["interpretation"].lower()
 
@@ -75,3 +74,4 @@ def test_report_handles_no_model_or_evidence():
     assert report["diagnosis"] is None
     assert report["evidence"]["sources"] == []
     assert report["treatment"] is None
+}
