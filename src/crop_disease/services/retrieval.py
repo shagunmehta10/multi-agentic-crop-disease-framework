@@ -108,13 +108,21 @@ def load_plant_expert_cards(path: Path = DEFAULT_PLANTEXPERT_PATH) -> list[dict[
                     documents.append(document)
     return documents
 
-\ndef load_documents(path: Path = DEFAULT_KNOWLEDGE_PATH) -> list[dict[str, Any]]:
-    if not path.is_file():
-        return []
-    payload = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(payload, list):
-        raise ValueError("Agricultural knowledge base must be a JSON list.")
-    curated = [item for item in payload if isinstance(item, dict) and validate_document(item)]\n    cards_path = Path(os.getenv("PLANTEXPERT_KB_PATH", str(DEFAULT_PLANTEXPERT_PATH)))\n    return curated + load_plant_expert_cards(cards_path)
+
+def load_documents(path: Path = DEFAULT_KNOWLEDGE_PATH) -> list[dict[str, Any]]:
+    """Load local curated records and optional PlantExpertVQA knowledge cards."""
+    curated: list[dict[str, Any]] = []
+    if path.is_file():
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(payload, list):
+            raise ValueError("Agricultural knowledge base must be a JSON list.")
+        curated = [
+            item for item in payload
+            if isinstance(item, dict) and validate_document(item)
+        ]
+
+    cards_path = Path(os.getenv("PLANTEXPERT_KB_PATH", str(DEFAULT_PLANTEXPERT_PATH)))
+    return curated + load_plant_expert_cards(cards_path)
 
 
 def _document_text(document: dict[str, Any]) -> str:
