@@ -1,4 +1,4 @@
-"""FastAPI endpoints for automated dataset-driven multi-agent crop intelligence."""
+""""FastAPI endpoints for automated dataset-driven multi-agent crop intelligence."""
 import json
 from pathlib import Path
 
@@ -18,11 +18,33 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["https://agromultiagent.vercel.app"],
-    allow_origin_regex=r"https://.*\.vercel\.app",
+    allow_origin_regex=r"https://.*\\.vercel\\.app",
     allow_credentials=False,
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["*"],
 )
+
+
+@app.get("/", tags=["system"])
+def api_root():
+    """Provide a useful landing response instead of a confusing root 404."""
+    return {
+        "service": "AgroMultiAgent API",
+        "status": "online",
+        "version": __version__,
+        "health": "/health",
+        "documentation": "/docs",
+        "openapi": "/openapi.json",
+        "endpoints": {
+            "workflow_status": "GET /workflow/status",
+            "dataset_catalog": "GET /datasets",
+            "dataset_registry": "GET /datasets/registry",
+            "dataset_images": "GET /datasets/images",
+            "dataset_analysis": "POST /datasets/analyse",
+            "run_four_agents": "POST /workflow/run",
+            "case_history": "GET /cases",
+        },
+    }
 
 
 @app.get("/health", tags=["system"])
