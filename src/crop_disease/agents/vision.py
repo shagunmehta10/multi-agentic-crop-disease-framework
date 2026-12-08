@@ -1,4 +1,4 @@
-"""Vision agent backed by a locally trained MobileNetV2 classifier.
+"""Vision agent for existing dataset images, backed by MobileNetV2 classifier.
 
 TensorFlow/Keras remains the training and local-development format. Production
 can use an exported ONNX copy to avoid loading the full TensorFlow runtime on a
@@ -99,7 +99,7 @@ def _validated_label(outputs, class_names: list[str]) -> tuple[str, float]:
     if scores.ndim == 2 and scores.shape[0] == 1:
         scores = scores[0]
     if scores.ndim != 1:
-        raise ValueError("Model must return one prediction vector for the uploaded image.")
+        raise ValueError("Model must return one prediction vector for the dataset image.")
     if len(scores) != len(class_names):
         raise ValueError("Model output count does not match the class-name file.")
     if not np.isfinite(scores).all():
