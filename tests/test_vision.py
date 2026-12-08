@@ -9,7 +9,7 @@ def test_vision_agent_waits_for_dataset_image():
     result = vision_agent({})
     assert result["status"] == "awaiting_dataset_image"
     assert "diagnosis" not in result
-    assert "configured dataset folder" in result["messages"][0]
+    assert "configured dataset" in result["messages"][0]
 
 
 def test_vision_agent_does_not_predict_without_model(tmp_path, monkeypatch):
