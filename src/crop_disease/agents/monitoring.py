@@ -22,9 +22,7 @@ def monitoring_agent(state: CropWorkflowState) -> CropWorkflowState:
     if not observed_on:
         return {
             "status": "follow_up_invalid",
-                    "monitoring_status": "follow_up_invalid",
-                    "monitoring_status": "follow_up_invalid",
-                    "monitoring_status": "follow_up_invalid",
+            "monitoring_status": "follow_up_invalid",
             "messages": ["A follow-up observation date is required."],
         }
     try:
@@ -32,6 +30,7 @@ def monitoring_agent(state: CropWorkflowState) -> CropWorkflowState:
     except (TypeError, ValueError):
         return {
             "status": "follow_up_invalid",
+            "monitoring_status": "follow_up_invalid",
             "messages": ["Follow-up date must use YYYY-MM-DD format."],
         }
 
@@ -41,11 +40,13 @@ def monitoring_agent(state: CropWorkflowState) -> CropWorkflowState:
             if follow_up_date <= date.fromisoformat(baseline_date):
                 return {
                     "status": "follow_up_invalid",
+                    "monitoring_status": "follow_up_invalid",
                     "messages": ["Follow-up date must be later than the original observation date."],
                 }
-        except ValueError:
+        except (TypeError, ValueError):
             return {
                 "status": "follow_up_invalid",
+                "monitoring_status": "follow_up_invalid",
                 "messages": ["Original observation date is invalid; progression cannot be ordered."],
             }
 
