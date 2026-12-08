@@ -107,7 +107,7 @@ def dataset_analysis():
 
 
 @app.post("/workflow/run", tags=["workflow"])
-def workflow_run(limit: int = Query(default=5, ge=1, le=10)):
+def workflow_run(limit: int = Query(default=25, ge=1, le=100)):
     # Prevent overlapping model runs from multiplying ONNX/model memory.
     if not _WORKFLOW_LOCK.acquire(blocking=False):
         raise HTTPException(status_code=409, detail="A dataset analysis is already running. Wait for it to finish.")
