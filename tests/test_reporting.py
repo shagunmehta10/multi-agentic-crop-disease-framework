@@ -74,4 +74,3 @@ def test_report_handles_no_model_or_evidence():
     assert report["diagnosis"] is None
     assert report["evidence"]["sources"] == []
     assert report["treatment"] is None
-}
