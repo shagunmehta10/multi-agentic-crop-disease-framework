@@ -68,3 +68,25 @@ def test_workflow_status_reports_configured_image_directory(monkeypatch, tmp_pat
     response = client.get("/workflow/status")
     assert response.status_code == 200
     assert response.json()["dataset_image_directory"] == str(tmp_path)
+
+
+def test_workflow_run_returns_database_case_history(monkeypatch):
+    import crop_disease.api as api
+
+    monkeypatch.setattr(api, "run_dataset_vision_batch", lambda limit: {
+        "status": "dataset_bootstrap_failed",
+        "images_processed": 0,
+        "limit": limit,
+        "bootstrap_error_detail": "Model artifact is missing.",
+        "results": [],
+    })
+    monkeypatch.setattr(api, "list_cases", lambda limit: [
+        {"id": "saved-case-1", "crop": "Tomato", "disease": "Late blight", "status": "evidence_insufficient"}
+    ])
+
+    response = client.post("/workflow/run?limit=25")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["status"] == "dataset_bootstrap_failed"
+    assert payload["case_history"][0]["id"] == "saved-case-1"
+    assert payload["database_status"] == {"connected": True, "saved_cases_returned": 1}
