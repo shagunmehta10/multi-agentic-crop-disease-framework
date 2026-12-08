@@ -5,6 +5,7 @@ crop/disease-specific treatment path.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -13,6 +14,8 @@ from typing import Any
 from urllib.parse import urlparse
 
 DEFAULT_KNOWLEDGE_PATH = Path("data/knowledge_base/agricultural_guidance.json")
+DEFAULT_PLANTEXPERT_PATH = Path("data/knowledge_base/plantexpertvqa_all_cards.jsonl")
+PLANTEXPERT_URL = "https://huggingface.co/datasets/SyedNazmusSakib/PlantExpertVQA"
 TOKEN_RE = re.compile(r"[a-z0-9]+")
 
 
@@ -41,13 +44,77 @@ def validate_document(document: dict[str, Any]) -> bool:
     )
 
 
-def load_documents(path: Path = DEFAULT_KNOWLEDGE_PATH) -> list[dict[str, Any]]:
+
+def _card_value(card: dict[str, Any], *keys: str) -> Any:
+    for key in keys:
+        value = card.get(key)
+        if value not in (None, "", [], {}):
+            return value
+    return None
+
+
+def _plant_expert_document(card: dict[str, Any], index: int) -> dict[str, Any] | None:
+    """Adapt an expert knowledge card while retaining raw fields and conservative permissions."""
+    crop = _card_value(card, "crop", "crop_name", "host", "plant")
+    disease = _card_value(card, "disease", "condition", "disease_name", "name")
+    if isinstance(crop, dict):
+        crop = _card_value(crop, "name", "common_name", "scientific_name")
+    if isinstance(disease, dict):
+        disease = _card_value(disease, "name", "common_name", "condition")
+    if not crop or not disease:
+        return None
+    title = f"{crop} — {disease}"
+    identifier = _card_value(card, "id", "card_id", "kb_id", "disease_id")
+    if not identifier:
+        digest = hashlib.sha256(json.dumps(card, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
+        identifier = f"PLANTEXPERT-{digest}"
+    text_fields = []
+    for key, value in card.items():
+        if value in (None, "", [], {}):
+            continue
+        text_fields.append(f"{key}: {json.dumps(value, ensure_ascii=False) if isinstance(value, (dict, list)) else value}")
+    return {
+        "id": f"PLANTEXPERT-{identifier}",
+        "title": title,
+        "crop": str(crop),
+        "disease": str(disease),
+        "scope": "crop_disease",
+        "content": "\\n".join(text_fields),
+        "publisher": "PlantExpertVQA authors (structured disease knowledge card)",
+        "url": PLANTEXPERT_URL,
+        "source_type": "expert_curated_dataset_knowledge_card",
+        "region": "not specified in card",
+        "review_status": "dataset_expert_review_reported_card_level_local_review_pending",
+        "treatment_authorization": False,
+        "treatment_authorization_scope": "none",
+        "dataset_source": "PlantExpertVQA",
+        "dataset_licence": "CC BY 4.0; check constituent image licences separately",
+        "raw_card": card,
+    }
+
+
+def load_plant_expert_cards(path: Path = DEFAULT_PLANTEXPERT_PATH) -> list[dict[str, Any]]:
+    if not path.is_file():
+        return []
+    documents = []
+    with path.open("r", encoding="utf-8") as handle:
+        for index, line in enumerate(handle):
+            if not line.strip():
+                continue
+            card = json.loads(line)
+            if isinstance(card, dict):
+                document = _plant_expert_document(card, index)
+                if document and validate_document(document):
+                    documents.append(document)
+    return documents
+
+\ndef load_documents(path: Path = DEFAULT_KNOWLEDGE_PATH) -> list[dict[str, Any]]:
     if not path.is_file():
         return []
     payload = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(payload, list):
         raise ValueError("Agricultural knowledge base must be a JSON list.")
-    return [item for item in payload if isinstance(item, dict) and validate_document(item)]
+    curated = [item for item in payload if isinstance(item, dict) and validate_document(item)]\n    cards_path = Path(os.getenv("PLANTEXPERT_KB_PATH", str(DEFAULT_PLANTEXPERT_PATH)))\n    return curated + load_plant_expert_cards(cards_path)
 
 
 def _document_text(document: dict[str, Any]) -> str:
