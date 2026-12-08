@@ -107,3 +107,37 @@ def test_case_history_supports_pagination(monkeypatch):
     assert [item["id"] for item in payload["items"]] == ["case-4", "case-5"]
     assert payload["offset"] == 4
     assert payload["has_more"] is True
+
+
+def test_farmer_feedback_is_saved_and_worsening_triggers_bounded_recheck(monkeypatch, tmp_path):
+    from datetime import date, timedelta
+    from crop_disease.services.database import save_case, get_case
+
+    monkeypatch.setenv("CROP_DISEASE_DB_PATH", str(tmp_path / "farmer-feedback.sqlite3"))
+    saved = save_case({
+        "status": "awaiting_follow_up",
+        "diagnosis": {
+            "crop": "Grape",
+            "disease": "Black rot",
+            "interpretation": "Research model prediction only.",
+        },
+        "evidence": {"status": "disease_specific_evidence_available", "sources": []},
+        "observation": {"observation_date": (date.today() - timedelta(days=2)).isoformat()},
+    })
+    response = client.post(
+        f"/cases/{saved['id']}/feedback",
+        json={
+            "observed_on": (date.today() - timedelta(days=1)).isoformat(),
+            "reported_trend": "worsening",
+            "notes": "More spots noticed.",
+        },
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["monitoring"]["status"] == "reassessment_required"
+    assert payload["feedback_reassessment"]["treatment_status"] == "treatment_blocked"
+    loaded = get_case(saved["id"])
+    assert loaded["feedback"][0]["reported_trend"] == "worsening"
+    assert loaded["report"]["feedback_reassessment"]["reasoning_status"] in {
+        "reasoning_complete", "evidence_insufficient"
+    }
