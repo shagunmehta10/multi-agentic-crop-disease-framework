@@ -1,28 +1,25 @@
-# Dataset storage
+# Dataset storage and automated ingestion
 
-Raw and exported dataset files belong under this directory but are excluded from Git.
+Raw and exported datasets belong under this directory and should not be committed to Git.
 
-## PlantVillage
+## Automated tabular datasets
 
-Run from the repository root after installing `requirements-ml.txt`:
+Place approved CSV or JSON files in:
 
-```powershell
-python scripts/download_plantvillage.py
+```text
+data/datasets/
 ```
 
-The script downloads the `color` configuration from `mohanty/PlantVillage`, then exports images into:
+The backend scanner reads up to 200 files and inspects up to 250,000 records per file. It recognises common aliases for crop, disease, date, location, weather and soil columns. It reports detected fields and descriptive counts.
 
-- `data/processed/plantvillage/train/<class>/`
-- `data/processed/plantvillage/validation/<class>/`
-- `data/processed/plantvillage/test/<class>/`
+The registry file `data/datasets/registry.json` is metadata only and is excluded from the data-file scan. It lists candidate sources, roles, licences and verification status.
 
-Validation is split by `leaf_id` from the supplied training split so images of the same physical leaf do not leak across train and validation. The original test split is retained. The source dataset is approximately 2.2 GB; allow additional disk space for extracted JPEG copies.
+## Important limitations
 
-Dataset card: https://huggingface.co/datasets/mohanty/PlantVillage
+- The scanner does not download datasets automatically.
+- It does not create missing weather or soil values.
+- It does not join separate sources by crop name alone.
+- It does not train a model or produce a validated disease forecast.
+- Files must be reviewed for licence, provenance, schema and label quality before use.
 
-The Hugging Face dataset card identifies the licence as CC BY-SA 3.0. Preserve attribution and check the current terms before redistributing data or derived assets. Do not commit downloaded images to this repository.
-
-
-## Wheat progression experiment
-
-The repository does not commit the ETH Zurich wheat sequence dataset. Obtain it from the original project/DOI and follow its access and licence terms. The experimental endpoint `POST /monitor/compare-aligned-masks` requires four paired inputs: baseline leaf image, follow-up leaf image, and a binary symptom mask for each image. Images and masks must have identical dimensions and be geometrically aligned; both observations must belong to the same leaf sequence. The endpoint measures mask foreground area only. It does not create segmentation masks or validate disease progression. See the endpoint documentation in the API.
+See [dataset-sources.md](../docs/dataset-sources.md) and the project [README](../README.md) for source links and the acceptance checklist.
