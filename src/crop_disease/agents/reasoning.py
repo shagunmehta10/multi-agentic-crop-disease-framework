@@ -52,12 +52,10 @@ async def reasoning_agent(state: CropWorkflowState) -> CropWorkflowState:
         "disease": disease,
         "growth_stage": state.get("growth_stage"),
         "location": state.get("location"),
-        "weather_available": bool(weather_context),
         "specific_source_count": len(specific),
         "general_source_count": len(general),
         "limitations": [
             "A classifier prediction is not a laboratory-confirmed diagnosis.",
-            "Weather association does not establish disease causation.",
             "Recommendations must be checked against local extension guidance.",
         ],
     }
@@ -65,7 +63,6 @@ async def reasoning_agent(state: CropWorkflowState) -> CropWorkflowState:
         "retrieved_evidence": specific + general,
         "evidence_status": "disease_specific_evidence_available",
         "reasoning_summary": summary,
-        "weather_context": weather_context or {},
         "status": "reasoning_complete",
         "messages": messages + [
             f"Retrieved {len(specific)} crop- and disease-specific source(s) and {len(general)} general context source(s)."
