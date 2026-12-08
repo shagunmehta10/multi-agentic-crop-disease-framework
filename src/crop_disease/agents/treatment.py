@@ -3,11 +3,33 @@ from crop_disease.state import CropWorkflowState
 from crop_disease.services.retrieval import validate_document
 
 
+def _is_healthy_prediction(disease: str) -> bool:
+    normalized = " ".join(str(disease).replace("_", " ").casefold().split())
+    return normalized in {"healthy", "healthy leaf", "no disease", "no disease detected"}
+
+
 def treatment_agent(state: CropWorkflowState) -> CropWorkflowState:
     diagnosis = state.get("diagnosis") or {}
     crop = str(diagnosis.get("crop", "")).casefold()
-    disease = str(diagnosis.get("disease", "")).casefold()
+    disease = str(diagnosis.get("disease", "")).strip()
     evidence = state.get("retrieved_evidence") or []
+
+    if diagnosis and _is_healthy_prediction(disease):
+        return {
+            "status": "treatment_not_indicated",
+            "treatment_status": "not_indicated",
+            "treatment_plan": {
+                "draft": None,
+                "status": "not_indicated",
+                "requires_expert_review": False,
+                "reason": "The Vision Agent predicted a healthy class; no disease-specific treatment is indicated by this result.",
+                "general_guidance_only": True,
+                "chemical_dosages_generated": False,
+            },
+            "messages": [
+                "No treatment is indicated for a healthy-class prediction. This classifier result does not guarantee the plant is disease-free; monitor for visible symptoms."
+            ],
+        }
 
     # Re-check source scope and exact crop/disease match here; never trust only
     # the upstream evidence_status flag.
@@ -15,7 +37,7 @@ def treatment_agent(state: CropWorkflowState) -> CropWorkflowState:
         item for item in evidence
         if item.get("scope") == "crop_disease"
         and str(item.get("crop", "")).casefold() == crop
-        and str(item.get("disease", "")).casefold() == disease
+        and str(item.get("disease", "")).casefold() == crop_disease_casefold(disease)
         and item.get("url")
         and item.get("publisher")
         and validate_document(item)
@@ -41,12 +63,10 @@ def treatment_agent(state: CropWorkflowState) -> CropWorkflowState:
                 "general_guidance_only": True,
             },
             "messages": [
-                "No treatment recommendation was generated. General or mismatched sources cannot authorize disease-specific action."
+                "No treatment recommendation was generated. General, unreviewed, regional-mismatched or unauthorized sources cannot authorize disease-specific action."
             ],
         }
 
-    # Only explicitly reviewed, source-backed cultural guidance is surfaced.
-    # This does not generate pesticide choices, rates, or application advice.
     cultural_guidance = []
     for item in specific:
         if item.get("treatment_authorization_scope") != "cultural_guidance_only":
@@ -88,3 +108,7 @@ def treatment_agent(state: CropWorkflowState) -> CropWorkflowState:
             "Reviewed crop- and disease-specific evidence is available for expert review. No pesticide dosage or unverified prescription was generated."
         ],
     }
+
+
+def crop_disease_casefold(value: str) -> str:
+    return str(value).casefold()
