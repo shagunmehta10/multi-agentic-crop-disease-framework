@@ -54,8 +54,9 @@ def bootstrap_plantvillage_test_sample(
             f"No Parquet shards were found in {DATASET_ID}@{DATASET_REVISION}."
         )
 
-    # Cap candidates per label so a class-grouped Parquet file cannot fill
-    # the entire batch before later classes are reached.
+    # Keep a small candidate pool from every matching class. Scan the full
+    # tiny Parquet dataset before selecting so early Apple rows cannot hide
+    # later crop families in a class-sorted shard.
     target_class_count = min(len(allowed), limit)
     max_per_class = max(1, math.ceil(limit / target_class_count))
     candidates: dict[str, list[bytes]] = {}
@@ -93,30 +94,33 @@ def bootstrap_plantvillage_test_sample(
                     continue
                 bucket.append(image_bytes)
                 candidate_count += 1
-                if candidate_count >= limit:
-                    break
-            if candidate_count >= limit:
-                break
-        if candidate_count >= limit:
-            break
 
     if not candidate_count:
         raise ValueError(
             "The Hub sample was reachable, but no held-out images matched the configured model classes."
         )
 
-    # Round-robin labels so the final sample remains diverse even when
-    # Parquet rows are grouped by class.
+    # Round-robin crop families first, then disease classes within each
+    # crop. This is more useful than class-only balancing when many labels
+    # belong to Apple but other crops are also available.
+    by_crop: dict[str, list[str]] = {}
+    for label in candidates:
+        crop = label.split("___", 1)[0].casefold() if "___" in label else "__unlabelled__"
+        by_crop.setdefault(crop, []).append(label)
+    for labels_for_crop in by_crop.values():
+        labels_for_crop.sort()
+
     selected: list[tuple[str, bytes]] = []
-    labels = sorted(candidates)
+    crops = sorted(by_crop)
     while len(selected) < limit:
         added_this_round = False
-        for label in labels:
+        for crop in crops:
             if len(selected) >= limit:
                 break
-            bucket = candidates[label]
-            if bucket:
-                selected.append((label, bucket.pop(0)))
+            available = [label for label in by_crop[crop] if candidates[label]]
+            if available:
+                label = available[0]
+                selected.append((label, candidates[label].pop(0)))
                 added_this_round = True
         if not added_this_round:
             break
@@ -150,8 +154,11 @@ def bootstrap_plantvillage_test_sample(
         "unmatched_test_labels": skipped_labels,
         "class_names_matched": sorted({item["label"] for item in downloaded}),
         "class_count": len({item["label"] for item in downloaded}),
+        "crop_count": len({item["label"].split("___", 1)[0] for item in downloaded}),
+        "crop_families": sorted({item["label"].split("___", 1)[0] for item in downloaded}),
+        "selected_files": [item["path"] for item in downloaded],
         "image_directory": str(root),
-        "sampling": "round-robin by class; one per class before additional same-class images",
+        "sampling": "crop-round-robin-v2; one per crop family before additional classes within a crop",
         "use": "research_prototype_smoke_test_only_not_independent_accuracy_validation",
         "note": "Tiny is a debug-grade subset, not representative for model training or performance claims. Test membership is inherited from the full dataset's split.",
     }
