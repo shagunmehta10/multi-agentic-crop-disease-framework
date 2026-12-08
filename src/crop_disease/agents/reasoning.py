@@ -5,7 +5,7 @@ from crop_disease.services.retrieval import retrieve_evidence
 from crop_disease.state import CropWorkflowState
 
 
-async def reasoning_agent(state: CropWorkflowState) -> CropWorkflowState:
+def reasoning_agent(state: CropWorkflowState) -> CropWorkflowState:
     diagnosis = state.get("diagnosis")
     if not diagnosis:
         return {
