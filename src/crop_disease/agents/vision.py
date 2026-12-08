@@ -173,7 +173,7 @@ def _predict(image_path: str, model_path: Path, class_path: Path) -> tuple[str, 
 def vision_agent(state: CropWorkflowState) -> CropWorkflowState:
     image_path = state.get("image_path")
     if not image_path:
-        return {"status": "awaiting_image", "messages": ["Upload a leaf image to begin diagnosis."]}
+        return {"status": "awaiting_dataset_image", "messages": ["No image path was supplied from the configured dataset. Add approved images to the dataset folder and run the workflow."]}
 
     try:
         _download_model_artifacts()
@@ -188,7 +188,7 @@ def vision_agent(state: CropWorkflowState) -> CropWorkflowState:
     if (not onnx_path.is_file() and not model_path.is_file()) or not class_path.is_file():
         return {
             "status": "vision_model_not_configured",
-            "messages": ["Image received, but the trained ONNX/Keras model or class-name file is missing. No disease prediction was generated."],
+            "messages": ["Dataset image was found, but the trained ONNX/Keras model or class-name file is missing. No disease prediction was generated."],
         }
 
     try:
