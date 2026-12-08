@@ -6,6 +6,7 @@ Treatment feedback route is available when a dated follow-up reports worsening.
 """
 from __future__ import annotations
 
+import gc
 import os
 from pathlib import Path
 from typing import Any
@@ -17,11 +18,12 @@ from crop_disease.agents.vision import _download_model_artifacts, _load_class_na
 from crop_disease.services.image_dataset_bootstrap import bootstrap_plantvillage_test_sample
 from crop_disease.services.reporting import reporting_agent
 from crop_disease.services.database import save_case
+from crop_disease.services.runtime_memory import memory_budget_exceeded, memory_status
 from crop_disease.state import CropWorkflowState
 
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 DEFAULT_IMAGE_DATASET_DIR = Path(os.getenv("CROP_DISEASE_IMAGE_DATASET_DIR", "data/image_datasets"))
-MAX_DATASET_IMAGES_PER_RUN = int(os.getenv("CROP_DISEASE_MAX_IMAGES_PER_RUN", "100"))
+MAX_DATASET_IMAGES_PER_RUN = int(os.getenv("CROP_DISEASE_MAX_IMAGES_PER_RUN", "5"))
 
 
 def _after_vision(state: CropWorkflowState) -> str:
@@ -96,6 +98,9 @@ def run_dataset_vision_batch(root: str | Path | None = None, limit: int = MAX_DA
     research sample from Hugging Face. The model must be configured and its class
     names must match; no arbitrary or unlabelled image is introduced.
     """
+    requested_limit = limit
+    limit = min(limit, MAX_DATASET_IMAGES_PER_RUN)
+    memory_before = memory_status()
     images = discover_dataset_images(root, limit)
     bootstrap_result = None
     if not images and root is None:
@@ -134,7 +139,11 @@ def run_dataset_vision_batch(root: str | Path | None = None, limit: int = MAX_DA
                 "results": [],
             }
     outcomes = []
+    memory_guard_triggered = False
     for image_path in images:
+        if memory_budget_exceeded():
+            memory_guard_triggered = True
+            break
         result = workflow.invoke({
             "image_path": str(image_path),
             "messages": [],
@@ -155,11 +164,17 @@ def run_dataset_vision_batch(root: str | Path | None = None, limit: int = MAX_DA
             "feedback_retry_count": result.get("feedback_retry_count", 0),
             "messages": result.get("messages", []),
         })
+        del result, report, diagnosis, case
+        gc.collect()
     return {
-        "status": "completed" if outcomes else "no_images_found",
+        "status": "memory_guard_stopped" if memory_guard_triggered else ("completed" if outcomes else "no_images_found"),
         "dataset_directory": str(Path(root) if root else DEFAULT_IMAGE_DATASET_DIR),
         "images_processed": len(outcomes),
         "limit": limit,
+        "requested_limit": requested_limit,
+        "memory_guard_triggered": memory_guard_triggered,
+        "memory_before": memory_before,
+        "memory_after": memory_status(),
         "results": outcomes,
         "dataset_bootstrap": bootstrap_result,
         "limitations": [
