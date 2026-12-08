@@ -148,7 +148,7 @@ function renderAnalysis(data) {
         '<small>Review: ' + escapeHTML(statusLabel(source.review_status)) +
         ' · Treatment authorized: ' + (source.treatment_authorized_by_record ? "Yes" : "No") +
         '</small></li>').join("");
-    const evidenceDetails = sourceRows
+    const evidenceDetails = sourceRows.length
       ? '<details class="evidence-sources"><summary>View matching evidence source(s)</summary><ul>' + sourceRows + '</ul></details>'
       : '<p class="note">No reviewed crop-and-disease source is currently available for this prediction.</p>';
     const treatmentReason = item.treatment_reason
