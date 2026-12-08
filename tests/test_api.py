@@ -77,6 +77,7 @@ def test_workflow_run_returns_database_case_history(monkeypatch):
         "status": "dataset_bootstrap_failed",
         "images_processed": 0,
         "limit": limit,
+        "offset": offset,
         "bootstrap_error_detail": "Model artifact is missing.",
         "results": [],
     })
@@ -88,7 +89,7 @@ def test_workflow_run_returns_database_case_history(monkeypatch):
     assert response.status_code == 200
     payload = response.json()
     assert payload["status"] == "dataset_bootstrap_failed"
-    assert payload["offset"] == 0 or payload["offset"] == 10
+    assert payload["offset"] == 10
     assert payload["case_history"][0]["id"] == "saved-case-1"
     assert payload["database_status"] == {"connected": True, "saved_cases_returned": 1}
 
