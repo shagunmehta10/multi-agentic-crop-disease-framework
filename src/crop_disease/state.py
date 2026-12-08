@@ -26,5 +26,7 @@ class CropWorkflowState(TypedDict, total=False):
     follow_up: dict[str, Any]
     feedback_retry_count: int
     status: str
+    treatment_status: str
+    monitoring_status: str
     messages: list[str]
     case_report: dict[str, Any]
