@@ -35,3 +35,25 @@ def test_case_observations_store_private_image_bytes(monkeypatch, tmp_path):
     )
     assert list_case_observations(saved["id"])[0]["id"] == observation["id"]
     assert get_observation_image(saved["id"], observation["id"]) == (image, "baseline")
+
+
+def test_farmer_feedback_is_saved_and_returned_with_its_case(monkeypatch, tmp_path):
+    from crop_disease.services.database import save_case_feedback, list_case_feedback, update_case_report
+
+    monkeypatch.setenv("CROP_DISEASE_DB_PATH", str(tmp_path / "feedback.sqlite3"))
+    saved = save_case({
+        "status": "awaiting_follow_up",
+        "diagnosis": {"crop": "Grape", "disease": "Black rot"},
+    })
+    entry = save_case_feedback(
+        saved["id"], observed_on="2026-12-09",
+        reported_trend="worsening", notes="More spots noticed on leaves",
+    )
+    assert entry["source"] == "farmer_reported"
+    assert list_case_feedback(saved["id"])[0]["reported_trend"] == "worsening"
+    updated_report = {"diagnosis": {"crop": "Grape", "disease": "Black rot"}, "feedback_history": [entry]}
+    update_case_report(saved["id"], updated_report, "reassessment_required")
+    loaded = get_case(saved["id"])
+    assert loaded["status"] == "reassessment_required"
+    assert loaded["report"] == updated_report
+    assert loaded["feedback"][0]["id"] == entry["id"]
