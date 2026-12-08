@@ -1,0 +1,202 @@
+{
+  "registry_version": "1.0",
+  "last_reviewed": "2026-12-08",
+  "policy": "A dataset is not marked ready until its actual files, schema, provenance, licence and labels have been checked. Separate sources must not be joined without valid location and time keys.",
+  "datasets": [
+    {
+      "id": "plantvillage",
+      "name": "PlantVillage",
+      "publisher": "Mohanty et al. / Hugging Face dataset card",
+      "url": "https://huggingface.co/datasets/mohanty/PlantVillage",
+      "doi": null,
+      "role": [
+        "image_benchmark",
+        "existing_model_training"
+      ],
+      "coverage": {
+        "reported_crops": 14,
+        "reported_classes": 38,
+        "reported_images": 54306
+      },
+      "modalities": [
+        "leaf_images",
+        "crop_label",
+        "disease_label"
+      ],
+      "soil": false,
+      "weather": false,
+      "time_series": false,
+      "licence": "CC BY-SA 3.0 (dataset card)",
+      "status": "used_for_existing_baseline",
+      "validation_note": "Existing project training/evaluation was performed on the PlantVillage color configuration. Reported test accuracy is 94.67% on its held-out split only; controlled-image performance is not field validation."
+    },
+    {
+      "id": "plantdoc",
+      "name": "PlantDoc standardized repository",
+      "publisher": "AI Agriculture Circuits and Systems community repository",
+      "url": "https://github.com/ai-agriculture-circuits-and-systems/plant_doc_detection",
+      "doi": null,
+      "role": [
+        "external_image_validation"
+      ],
+      "coverage": {
+        "reported_crops": 13,
+        "reported_classes": 29,
+        "reported_images": 2585
+      },
+      "modalities": [
+        "leaf_images",
+        "disease_labels",
+        "object_annotations"
+      ],
+      "soil": false,
+      "weather": false,
+      "time_series": false,
+      "licence": "CC BY 4.0 stated by repository; review upstream image rights and attribution",
+      "status": "candidate_data_download_and_mapping_review_required",
+      "validation_note": "Do not report external model metrics until the dataset files are present, class mappings are reviewed, and evaluation completes."
+    },
+    {
+      "id": "eth_wheat_timeseries",
+      "name": "High-Resolution Leaf Image Sequences with Geometric Alignment for Dynamic Trait Extraction",
+      "publisher": "ETH Zurich / Anderegg et al.",
+      "url": "https://doi.org/10.3929/ethz-b-000739194",
+      "doi": "10.3929/ethz-b-000739194",
+      "role": [
+        "wheat_disease_progression",
+        "monitoring_research"
+      ],
+      "coverage": {
+        "reported_crops": 1,
+        "crop": "wheat",
+        "reported_images": 12520,
+        "reported_time_series": 1032
+      },
+      "modalities": [
+        "leaf_images",
+        "aligned_symptom_masks",
+        "time_series",
+        "weather_metadata",
+        "treatment_metadata",
+        "phenology_metadata"
+      ],
+      "soil": false,
+      "weather": true,
+      "time_series": true,
+      "licence": "CC BY 4.0 (ETH dataset record)",
+      "status": "candidate_download_and_provenance_audit_required",
+      "validation_note": "Wheat-specific. Inspect official files and metadata; do not generalise its progression patterns to other crops."
+    },
+    {
+      "id": "zenodo_soil_weather_disease",
+      "name": "Soil-Weather Multivariate Crop Disease Dataset",
+      "publisher": "Zenodo record (publisher and authors to be confirmed from record metadata)",
+      "url": "https://doi.org/10.5281/zenodo.19885786",
+      "doi": "10.5281/zenodo.19885786",
+      "role": [
+        "tabular_disease_analysis_candidate",
+        "soil_weather_context_candidate"
+      ],
+      "coverage": {
+        "catalogue_reported_records": 250000,
+        "crop_count": null,
+        "disease_count": null
+      },
+      "modalities": [
+        "crop_and_disease_records_claimed",
+        "soil_fields_claimed",
+        "weather_fields_claimed"
+      ],
+      "soil": true,
+      "weather": true,
+      "time_series": null,
+      "licence": "CC BY 4.0 listed in catalogue; verify on record and files",
+      "status": "high_priority_candidate_unverified",
+      "validation_note": "Do not train on or present as trusted until actual downloadable files, author provenance, collection method, field definitions, label ground truth, dates, geography, missingness and licence are inspected."
+    },
+    {
+      "id": "india_data_gov",
+      "name": "Open Government Data Platform India",
+      "publisher": "Government of India",
+      "url": "https://data.gov.in/",
+      "doi": null,
+      "role": [
+        "india_crop_context",
+        "possible_disease_and_pest_records"
+      ],
+      "coverage": null,
+      "modalities": [
+        "varies_by_dataset"
+      ],
+      "soil": null,
+      "weather": null,
+      "time_series": null,
+      "licence": "Check each dataset's own terms",
+      "status": "source_portal_not_a_single_dataset",
+      "validation_note": "Select individual datasets only after reviewing metadata, publisher, update date, granularity and terms."
+    },
+    {
+      "id": "icar_guidance",
+      "name": "Indian Council of Agricultural Research resources",
+      "publisher": "ICAR, Government of India",
+      "url": "https://icar.gov.in/",
+      "doi": null,
+      "role": [
+        "treatment_knowledge_validation",
+        "crop_disease_reference"
+      ],
+      "coverage": null,
+      "modalities": [
+        "advisories",
+        "research",
+        "publications"
+      ],
+      "soil": null,
+      "weather": null,
+      "time_series": null,
+      "licence": "Check each publication/resource terms",
+      "status": "knowledge_source_not_training_dataset",
+      "validation_note": "Use for evidence-backed guidance and human review; do not scrape or republish material without checking reuse terms."
+    },
+    {
+      "id": "soil_health_card",
+      "name": "Soil Health Card portal",
+      "publisher": "Department of Agriculture and Farmers Welfare, Government of India",
+      "url": "https://soilhealth.dac.gov.in/",
+      "doi": null,
+      "role": [
+        "soil_context_source"
+      ],
+      "coverage": null,
+      "modalities": [
+        "soil_test_records_or_reports_subject_to_access"
+      ],
+      "soil": true,
+      "weather": false,
+      "time_series": null,
+      "licence": "Access and reuse permissions must be confirmed",
+      "status": "source_portal_access_and_data_rights_unverified",
+      "validation_note": "No private or restricted farmer-level records should be accessed or reused without authorisation."
+    },
+    {
+      "id": "imd",
+      "name": "India Meteorological Department",
+      "publisher": "India Meteorological Department, Government of India",
+      "url": "https://mausam.imd.gov.in/",
+      "doi": null,
+      "role": [
+        "official_weather_context"
+      ],
+      "coverage": null,
+      "modalities": [
+        "weather_observations_and_products"
+      ],
+      "soil": false,
+      "weather": true,
+      "time_series": true,
+      "licence": "Check product-specific access and reuse terms",
+      "status": "source_portal_data_product_selection_required",
+      "validation_note": "Weather records may only be matched to crop observations with defensible station/location and date/time alignment."
+    }
+  ]
+}
