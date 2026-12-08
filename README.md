@@ -59,6 +59,47 @@ The scanner inspects files and reports fields it can identify. It does not autom
 
 Set `CROP_DISEASE_DATASET_DIR` if the dataset directory is outside the default `data/datasets` path.
 
+
+### Dataset separation and evidence policy
+
+AgroMind keeps four independent data lanes. They must not be concatenated or
+treated as interchangeable:
+
+1. **Vision training/validation:** PlantVillage is the existing benchmark;
+   the official ICAR-IASRI rice-and-maize field-image dataset is the preferred
+   India-relevant external validation candidate. PlantDoc may be used only as
+   a secondary external benchmark after label and image-rights review.
+2. **Context only:** PlantExpertVQA knowledge cards are loaded separately by
+   `load_context_documents()`. They may help identify candidate symptoms or
+   questions. They are not authoritative evidence, do not authorize treatment,
+   and are never included in `retrieve_evidence()`.
+3. **Evidence retrieval:** only individually reviewed records in
+   `data/knowledge_base/agricultural_guidance.json` are searchable. Prioritize
+   ICAR/ICAR institute, NIPHM, state agricultural university and CABI
+   Plantwise/PMDG source documents. FAO is used for general IPM principles,
+   not crop-specific prescriptions. Every record must preserve publisher,
+   original URL, crop, disease, region, publication/retrieval date, review
+   status and treatment-authorization scope.
+4. **Weather/soil context:** keep these as independent, geospatially and
+   temporally keyed datasets. Never join them to disease labels unless location,
+   collection date/time and units are available and validated.
+
+CABI's PMDG API is authenticated and access is scoped to the API key; do not
+assume it is an unrestricted public bulk dataset. If no authorized CABI access
+is configured, use only individually accessible and rights-reviewed CABI
+factsheets. See the [CABI PMDG API documentation](https://docs-aws.cabi.org/pmdg/).
+
+The ICAR-IASRI rice/maize image dataset is described as real-field, expert-
+annotated data under the ICAR Data Use License. It is a vision dataset, not a
+treatment-evidence corpus. Download and inspect the actual archive and terms
+before reporting it as integrated:
+https://aikosh.indiaai.gov.in/home/datasets/details/crop_disease_and_insect_pest_image_dataset_for_rice_and_maize.html
+
+**No cross-dataset label merging, pseudo-ground-truth creation, or treatment
+recommendation by similarity alone.** A crop/disease treatment claim requires
+a reviewed, region-appropriate authoritative source and human review where
+the source does not authorize a precise recommendation.
+
 ### Bootstrap the public research assets
 
 Install the project requirements, then run from the repository root:
