@@ -7,6 +7,7 @@ import json
 from crop_disease import __version__
 from crop_disease.services.database import get_case, list_cases
 from crop_disease.services.dataset_catalog import inspect_dataset_directory, analyse_datasets
+from crop_disease.workflow import dataset_workflow
 
 app = FastAPI(
     title="AgroMultiAgent",
@@ -63,7 +64,16 @@ def dataset_analysis():
 
 @app.post("/workflow/run", tags=["workflow"])
 def workflow_run():
-    return analyse_datasets()
+    result = dataset_workflow.invoke({"messages": []})
+    analysis = result.get("analysis", {})
+    return {
+        **analysis,
+        "workflow_status": result.get("status"),
+        "reasoning": result.get("reasoning"),
+        "treatment": result.get("treatment"),
+        "monitoring": result.get("monitoring"),
+        "messages": result.get("messages", []),
+    }
 
 
 @app.get("/cases", tags=["history"])
