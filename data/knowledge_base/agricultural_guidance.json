@@ -205,6 +205,34 @@
     ]
   },
   {
+    "id": "HP-HORT-APPLE-SCAB-2024",
+    "title": "Package of Practices for Horticultural Crops — Apple: Disease and Insect Pest Management",
+    "crop": "Apple",
+    "disease": "Apple scab",
+    "scope": "crop_disease",
+    "content": "Full text section reviewed: Himachal Pradesh Department of Horticulture, Package of Practices for Horticultural Crops, chapter 12, disease management, page 27. Identifies apple scab caused by Venturia inaequalis and describes olive-green to brown lesions on leaves and superficial corky lesions on fruit. The publication describes field sanitation by collecting and destroying fallen leaves in winter and pruning to improve air circulation and foliage drying. It also refers growers to the current University and Directorate of Horticulture spray schedule. This record is for disease-specific identification and non-chemical context only. It does not authorize pesticide products, rates, spray schedules, or treatment outside the source's Himachal Pradesh context.",
+    "tags": [
+      "apple",
+      "apple scab",
+      "Venturia inaequalis",
+      "Himachal Pradesh",
+      "India",
+      "fallen leaf sanitation",
+      "canopy pruning",
+      "air circulation"
+    ],
+    "publisher": "Department of Horticulture, Government of Himachal Pradesh, India",
+    "url": "https://eudyan.hp.gov.in/cms/media/lnzefktl/20240514english.pdf",
+    "source_type": "official_state_government_horticulture_guidance",
+    "region": "India: Himachal Pradesh",
+    "retrieved_on": "2026-12-08",
+    "review_status": "reviewed_full_text",
+    "treatment_authorization": false,
+    "treatment_authorization_scope": "none",
+    "cultural_guidance": [],
+    "regional_transfer_note": "Use as disease-specific reference context only. Obtain current Punjab/local horticulture guidance before any treatment decision."
+  },
+  {
     "id": "CABI-PLANTWISEPLUS-KNOWLEDGE-BANK",
     "title": "PlantwisePlus Knowledge Bank",
     "crop": "multiple crops",
