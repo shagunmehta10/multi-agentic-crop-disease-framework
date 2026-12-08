@@ -3,16 +3,32 @@ import json
 from pathlib import Path
 from threading import Lock
 
+from datetime import date
+from typing import Literal
+
 from fastapi import FastAPI, HTTPException, Query
+from pydantic import BaseModel, Field
 from fastapi.middleware.cors import CORSMiddleware
 
 from crop_disease import __version__
-from crop_disease.services.database import get_case, list_cases
+from crop_disease.services.database import (
+    get_case, list_cases, save_case_feedback, list_case_feedback, update_case_report,
+)
 from crop_disease.services.runtime_memory import memory_status
 from crop_disease.services.dataset_catalog import inspect_dataset_directory, analyse_datasets
 from crop_disease.workflow import DEFAULT_IMAGE_DATASET_DIR, discover_dataset_images, run_dataset_vision_batch
+from crop_disease.agents.monitoring import monitoring_agent
+from crop_disease.agents.reasoning import reasoning_agent
+from crop_disease.agents.treatment import treatment_agent
 
 _WORKFLOW_LOCK = Lock()
+
+class FarmerFeedback(BaseModel):
+    observed_on: date
+    reported_trend: Literal["improving", "stable", "worsening", "uncertain"]
+    notes: str | None = Field(default=None, max_length=1000)
+
+
 
 app = FastAPI(
     title="AgroMultiAgent",
@@ -107,13 +123,13 @@ def dataset_analysis():
 
 
 @app.post("/workflow/run", tags=["workflow"])
-def workflow_run(limit: int = Query(default=25, ge=1, le=100)):
+def workflow_run(limit: int = Query(default=5, ge=1, le=25), offset: int = Query(default=0, ge=0, le=1000000)):
     # Prevent overlapping model runs from multiplying ONNX/model memory.
     if not _WORKFLOW_LOCK.acquire(blocking=False):
         raise HTTPException(status_code=409, detail="A dataset analysis is already running. Wait for it to finish.")
     try:
-        payload = run_dataset_vision_batch(limit=limit)
-        payload["case_history"] = list_cases(limit)
+        payload = run_dataset_vision_batch(limit=limit, offset=offset)
+        payload["case_history"] = list_cases(100, 0)
         payload["database_status"] = {
             "connected": True,
             "saved_cases_returned": len(payload["case_history"]),
@@ -125,8 +141,80 @@ def workflow_run(limit: int = Query(default=25, ge=1, le=100)):
 
 
 @app.get("/cases", tags=["history"])
-def diagnosis_history(limit: int = Query(default=50, ge=1, le=100)):
-    return {"items": list_cases(limit)}
+def diagnosis_history(limit: int = Query(default=100, ge=1, le=100), offset: int = Query(default=0, ge=0)):
+    items = list_cases(limit + 1 if limit < 100 else limit, offset)
+    has_more = len(items) > limit
+    return {"items": items[:limit], "limit": limit, "offset": offset, "has_more": has_more}
+
+
+@app.post("/cases/{case_id}/feedback", tags=["history"])
+def submit_case_feedback(case_id: str, feedback: FarmerFeedback):
+    case = get_case(case_id)
+    if case is None:
+        raise HTTPException(status_code=404, detail="Case not found.")
+    previous = list_case_feedback(case_id)
+    if previous and feedback.observed_on.isoformat() <= previous[-1]["observed_on"]:
+        raise HTTPException(status_code=422, detail="The new observation date must be later than the previous feedback date.")
+    report = case.get("report") or {}
+    diagnosis = report.get("diagnosis") or {}
+    if not diagnosis.get("crop") or not diagnosis.get("disease"):
+        raise HTTPException(status_code=409, detail="This case has no usable crop prediction for reassessment.")
+    saved_feedback = save_case_feedback(
+        case_id,
+        observed_on=feedback.observed_on.isoformat(),
+        reported_trend=feedback.reported_trend,
+        notes=feedback.notes,
+    )
+    follow_up = {
+        "observed_on": feedback.observed_on.isoformat(),
+        "reported_trend": feedback.reported_trend,
+        "notes": feedback.notes,
+    }
+    monitored = monitoring_agent({
+        "diagnosis": diagnosis,
+        "observation_date": report.get("observation", {}).get("observation_date"),
+        "follow_up": follow_up,
+    })
+    report["follow_up"] = {
+        **follow_up,
+        "source": "farmer_reported",
+        "interpretation": "Farmer-reported observation; not an automated image comparison.",
+    }
+    report["monitoring"] = {
+        "status": monitored.get("monitoring_status", monitored.get("status")),
+        "messages": monitored.get("messages", []),
+    }
+    if monitored.get("monitoring_status") == "reassessment_required":
+        reasoning = reasoning_agent({"diagnosis": diagnosis})
+        treatment = treatment_agent({
+            "diagnosis": diagnosis,
+            "evidence_status": reasoning.get("evidence_status"),
+            "retrieved_evidence": reasoning.get("retrieved_evidence", []),
+        })
+        report["reasoning"] = reasoning.get("reasoning_summary")
+        from crop_disease.services.reporting import build_case_report
+        safe_report = build_case_report({
+            "diagnosis": diagnosis,
+            "retrieved_evidence": reasoning.get("retrieved_evidence", []),
+            "treatment_plan": treatment.get("treatment_plan"),
+        })
+        report["evidence"] = safe_report["evidence"]
+        report["treatment"] = safe_report["treatment"]
+        report["feedback_reassessment"] = {
+            "reasoning_status": reasoning.get("status"),
+            "treatment_status": treatment.get("treatment_status", treatment.get("status")),
+            "message": "Worsening or uncertain feedback triggered one bounded evidence and treatment-safety recheck. Expert review is still required.",
+        }
+    report.setdefault("feedback_history", []).append(saved_feedback)
+    final_status = monitored.get("status", "follow_up_recorded")
+    update_case_report(case_id, report, final_status)
+    return {
+        "case_id": case_id,
+        "feedback": saved_feedback,
+        "monitoring": report["monitoring"],
+        "feedback_reassessment": report.get("feedback_reassessment"),
+        "feedback_history": list_case_feedback(case_id),
+    }
 
 
 @app.get("/cases/{case_id}", tags=["history"])
