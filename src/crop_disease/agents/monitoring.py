@@ -13,6 +13,7 @@ def monitoring_agent(state: CropWorkflowState) -> CropWorkflowState:
     if not follow_up:
         return {
             "status": "awaiting_follow_up",
+            "monitoring_status": "awaiting_follow_up",
             "messages": ["Save a dated follow-up observation to begin monitoring. Image-based progression comparison is not yet implemented."],
         }
 
@@ -21,6 +22,9 @@ def monitoring_agent(state: CropWorkflowState) -> CropWorkflowState:
     if not observed_on:
         return {
             "status": "follow_up_invalid",
+                    "monitoring_status": "follow_up_invalid",
+                    "monitoring_status": "follow_up_invalid",
+                    "monitoring_status": "follow_up_invalid",
             "messages": ["A follow-up observation date is required."],
         }
     try:
@@ -48,6 +52,7 @@ def monitoring_agent(state: CropWorkflowState) -> CropWorkflowState:
     if trend not in ALLOWED_TRENDS:
         return {
             "status": "follow_up_received",
+            "monitoring_status": "follow_up_received",
             "messages": [
                 "Dated follow-up received. Supply an explicit reported trend (improving, stable, worsening, or uncertain) for triage.",
                 "This is user-reported information, not an automated image comparison.",
@@ -57,6 +62,7 @@ def monitoring_agent(state: CropWorkflowState) -> CropWorkflowState:
     if trend in {"worsening", "uncertain"}:
         return {
             "status": "reassessment_required",
+            "monitoring_status": "reassessment_required",
             "follow_up": {**follow_up, "validated_date": follow_up_date.isoformat()},
             "messages": [
                 f"User-reported trend is {trend}; request reassessment by a qualified agricultural expert.",
@@ -66,6 +72,7 @@ def monitoring_agent(state: CropWorkflowState) -> CropWorkflowState:
 
     return {
         "status": "follow_up_recorded",
+        "monitoring_status": "follow_up_recorded",
         "follow_up": {**follow_up, "validated_date": follow_up_date.isoformat()},
         "messages": [
             f"User-reported trend ({trend}) recorded for {follow_up_date.isoformat()}.",
