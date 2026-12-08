@@ -79,7 +79,7 @@ def _plant_expert_document(card: dict[str, Any], index: int) -> dict[str, Any] |
         "crop": str(crop),
         "disease": str(disease),
         "scope": "crop_disease",
-        "content": "\\n".join(text_fields),
+        "content": "\n".join(text_fields),
         "publisher": "PlantExpertVQA authors (structured disease knowledge card)",
         "url": PLANTEXPERT_URL,
         "source_type": "expert_curated_dataset_knowledge_card",
