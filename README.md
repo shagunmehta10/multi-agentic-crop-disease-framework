@@ -117,3 +117,13 @@ The repository retains the PlantVillage MobileNetV2 experiment and ETH wheat man
 ## License
 
 Project source code: MIT. Dataset terms and licences remain separate.
+
+
+## Deployment status (8 December 2026)
+
+- Dashboard: https://agromultiagent.vercel.app
+- API: https://agromultiagent.onrender.com
+- API health endpoint: https://agromultiagent.onrender.com/health
+- API documentation: https://agromultiagent.onrender.com/docs
+- The current `main` commit is deployed to Vercel and Render. GitHub Actions Python tests passed for commit `a1af598e3210fe65416c9a065a579bf8aa3e631b`.
+- This is a live research prototype, not a completed field-ready diagnostic service. The repository currently has class labels and evaluation metadata but no trained `.keras` or `.onnx` weights. The backend image dataset directory has no image files, and external PlantDoc / ETH wheat evaluation data and the PlantExpertVQA knowledge-card artifact are not installed. Therefore, the four-agent pipeline is deployed, but real image inference and full evidence-backed field evaluation remain blocked until those artifacts are supplied and verified.
