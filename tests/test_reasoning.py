@@ -32,8 +32,7 @@ def test_reasoning_keeps_matching_plantexpert_cards_as_context(monkeypatch):
     assert result["reasoning_summary"]["verified_treatment_source_count"] == 0
 
 
-@pytest.mark.asyncio
-async def test_reasoning_does_not_treat_context_card_as_verified_source(monkeypatch):
+def test_reasoning_does_not_treat_context_card_as_verified_source(monkeypatch):
     card = {
         "id": "PLANTEXPERT-test",
         "title": "Tomato — Early blight",
@@ -60,7 +59,7 @@ async def test_reasoning_does_not_treat_context_card_as_verified_source(monkeypa
         lambda *_args: [card, verified],
     )
 
-    result = await reasoning_agent({
+    result = reasoning_agent({
         "diagnosis": {"crop": "Tomato", "disease": "Early blight"},
     })
 
