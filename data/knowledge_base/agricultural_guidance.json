@@ -233,6 +233,34 @@
     "regional_transfer_note": "Use as disease-specific reference context only. Obtain current Punjab/local horticulture guidance before any treatment decision."
   },
   {
+    "id": "NIPHM-TOMATO-LATE-BLIGHT",
+    "title": "AESA Based IPM Package for Tomato",
+    "crop": "Tomato",
+    "disease": "Late blight",
+    "scope": "crop_disease",
+    "content": "Full text reviewed: National Institute of Plant Health Management (NIPHM), Government of India, AESA Based IPM Package for Tomato. The disease index identifies tomato late blight caused by Phytophthora infestans and lists its regional distribution as Odisha, Himachal Pradesh, Jammu and Kashmir, Rajasthan, Uttar Pradesh, Karnataka and Tamil Nadu. The crop-stage IPM table includes cultural control for Alternaria blight and late blight: field sanitation, destruction of alternate hosts and light irrigation. The package's listed regional distribution does not include Punjab. This source is therefore useful for exact disease reference and research context, but it does not authorize a treatment recommendation for Punjab or chemical advice.",
+    "tags": [
+      "tomato",
+      "late blight",
+      "Phytophthora infestans",
+      "NIPHM",
+      "India",
+      "field sanitation",
+      "alternate hosts",
+      "regional applicability"
+    ],
+    "publisher": "National Institute of Plant Health Management (NIPHM), Government of India",
+    "url": "https://niphm.gov.in/IPMPackages/Tomato.pdf",
+    "source_type": "official_government_ipm_package",
+    "region": "India: regional distribution excludes Punjab in this package",
+    "retrieved_on": "2026-12-08",
+    "review_status": "reviewed_full_text",
+    "treatment_authorization": false,
+    "treatment_authorization_scope": "none",
+    "cultural_guidance": [],
+    "regional_transfer_note": "This source's listed tomato late-blight regions do not include Punjab. Use as disease-specific reference context only; obtain current Punjab Agricultural University or local horticulture guidance before treatment."
+  },
+  {
     "id": "CABI-PLANTWISEPLUS-KNOWLEDGE-BANK",
     "title": "PlantwisePlus Knowledge Bank",
     "crop": "multiple crops",
