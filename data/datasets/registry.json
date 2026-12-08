@@ -322,8 +322,8 @@
       "weather": false,
       "time_series": false,
       "licence": "CC BY 4.0",
-      "status": "high_priority_candidate_card_and_paper_reviewed_download_and_schema_validation_required",
-      "validation_note": "Paper and dataset card describe 45 source datasets, image-disjoint splits, 203 structured disease knowledge cards, and two-phase review by practising botanists. Inspect exact files, provenance and licence before ingestion. QA pairs are generated from structured knowledge cards, so do not count them as 765,186 independent field observations."
+      "status": "download_script_added_execution_and_schema_validation_required",
+      "validation_note": "Paper and dataset card describe 45 source datasets, image-disjoint splits, 203 structured disease knowledge cards, and two-phase review by practising botanists. Inspect exact files, provenance and licence before ingestion. QA pairs are generated from structured knowledge cards, so do not count them as 765,186 independent field observations. A reproducible bootstrap script is available at scripts/bootstrap_public_datasets.py; the card file is not installed until that script is run on the target host or durable volume."
     }
   ]
 }
