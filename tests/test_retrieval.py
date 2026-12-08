@@ -79,3 +79,29 @@ def test_only_full_text_reviewed_records_can_authorize_treatment():
     assert result["treatment_plan"]["draft"]["type"] == "cultural_guidance_only"
     assert len(result["treatment_plan"]["draft"]["items"]) >= 3
     assert result["treatment_plan"]["chemical_dosages_generated"] is False
+
+import json
+from crop_disease.services.retrieval import load_plant_expert_cards, retrieve_evidence
+
+def test_plant_expert_card_is_context_not_treatment_authority(tmp_path):
+    path = tmp_path / "cards.jsonl"
+    card = {"id":"test-card","crop":"tomato","disease":"early blight","pathogen":{"name":"Alternaria solani"},"symptoms":["concentric leaf lesions"],"management":{"cultural":["remove infected debris"]}}
+    path.write_text(json.dumps(card) + "\n", encoding="utf-8")
+    docs = load_plant_expert_cards(path)
+    assert len(docs) == 1
+    item = docs[0]
+    assert item["crop"] == "tomato" and item["disease"] == "early blight"
+    assert item["scope"] == "crop_disease"
+    assert item["treatment_authorization"] is False
+    assert item["review_status"] != "reviewed_full_text"
+    assert "Alternaria solani" in item["content"]
+
+def test_plant_expert_cards_can_be_retrieved_for_context(tmp_path):
+    from crop_disease.services import retrieval
+    path = tmp_path / "cards.jsonl"
+    card = {"id":"card-2","crop":"tomato","disease":"early blight","symptoms":["concentric lesions"]}
+    path.write_text(json.dumps(card) + "\n", encoding="utf-8")
+    docs = retrieval.load_plant_expert_cards(path)
+    results = retrieval.retrieve_evidence("tomato", "early blight", documents=docs)
+    assert results and results[0]["dataset_source"] == "PlantExpertVQA"
+    assert results[0]["treatment_authorization"] is False
