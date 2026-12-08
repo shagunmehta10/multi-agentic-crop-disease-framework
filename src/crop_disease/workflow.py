@@ -103,9 +103,11 @@ def run_dataset_vision_batch(root: str | Path | None = None, limit: int = MAX_DA
     memory_before = memory_status()
     images = discover_dataset_images(root, limit)
     bootstrap_result = None
+    bootstrap_stage = "model_artifacts"
     if not images and root is None:
         try:
             _download_model_artifacts()
+            bootstrap_stage = "PlantVillage_Hub_sample"
             _, class_path = _model_paths()
             if not class_path.is_file():
                 raise FileNotFoundError("Model class_names.json is unavailable; configure CROP_DISEASE_MODEL_BASE_URL.")
@@ -123,7 +125,7 @@ def run_dataset_vision_batch(root: str | Path | None = None, limit: int = MAX_DA
             if isinstance(exc, FileNotFoundError):
                 detail = str(exc)
             elif isinstance(exc, HTTPStatusError):
-                detail = f"An external dataset or model-artifact request returned HTTP {exc.response.status_code}."
+                detail = f"The {bootstrap_stage} request returned HTTP {exc.response.status_code} after retry attempts."
             elif isinstance(exc, RequestError):
                 detail = "A network request to the configured model host or Hugging Face could not be completed."
             elif isinstance(exc, ValueError):
@@ -133,6 +135,7 @@ def run_dataset_vision_batch(root: str | Path | None = None, limit: int = MAX_DA
                 "dataset_directory": str(DEFAULT_IMAGE_DATASET_DIR),
                 "images_processed": 0,
                 "limit": limit,
+                "bootstrap_stage": bootstrap_stage,
                 "bootstrap_error": type(exc).__name__,
                 "bootstrap_error_detail": detail,
                 "message": "No local dataset images were present and automatic sample provisioning failed. Check the diagnostic detail, model artifacts, and dataset availability.",
