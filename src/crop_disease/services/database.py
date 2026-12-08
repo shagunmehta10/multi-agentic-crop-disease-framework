@@ -87,6 +87,29 @@ def init_database() -> None:
             "CREATE INDEX IF NOT EXISTS idx_case_observations_case "
             "ON case_observations(case_id, observed_at)"
         )
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS case_feedback (
+                id TEXT PRIMARY KEY,
+                case_id TEXT NOT NULL REFERENCES diagnosis_cases(id) ON DELETE CASCADE,
+                observed_on DATE NOT NULL,
+                reported_trend TEXT NOT NULL,
+                notes TEXT,
+                created_at TIMESTAMPTZ NOT NULL
+            )
+        """ if postgres else """
+            CREATE TABLE IF NOT EXISTS case_feedback (
+                id TEXT PRIMARY KEY,
+                case_id TEXT NOT NULL REFERENCES diagnosis_cases(id) ON DELETE CASCADE,
+                observed_on TEXT NOT NULL,
+                reported_trend TEXT NOT NULL,
+                notes TEXT,
+                created_at TEXT NOT NULL
+            )
+        """)
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_case_feedback_case "
+            "ON case_feedback(case_id, created_at)"
+        )
 
 
 def save_case(report: dict[str, Any], *, crop: str | None = None,
@@ -191,14 +214,70 @@ def get_observation_image(case_id: str, observation_id: str) -> tuple[bytes, str
     return bytes(row["image_bytes"]), str(row["observation_type"])
 
 
-def list_cases(limit: int = 50) -> list[dict[str, Any]]:
+
+def save_case_feedback(case_id: str, *, observed_on: str, reported_trend: str, notes: str | None = None) -> dict[str, Any]:
+    init_database()
+    postgres = _database_url() is not None
+    placeholder = "%s" if postgres else "?"
+    feedback_id = str(uuid.uuid4())
+    created = datetime.now(timezone.utc)
+    with _connect() as connection:
+        exists = connection.execute(
+            f"SELECT id FROM diagnosis_cases WHERE id = {placeholder}", (case_id,)
+        ).fetchone()
+        if exists is None:
+            raise LookupError("Diagnosis case not found.")
+        connection.execute(
+            f"""INSERT INTO case_feedback
+                (id, case_id, observed_on, reported_trend, notes, created_at)
+                VALUES ({placeholder}, {placeholder}, {placeholder}, {placeholder}, {placeholder}, {placeholder})""",
+            (feedback_id, case_id, observed_on, reported_trend, notes,
+             created if postgres else created.isoformat()),
+        )
+    return {
+        "id": feedback_id, "case_id": case_id, "observed_on": observed_on,
+        "reported_trend": reported_trend, "notes": notes, "created_at": created.isoformat(),
+        "source": "farmer_reported",
+    }
+
+
+def list_case_feedback(case_id: str) -> list[dict[str, Any]]:
+    init_database()
+    placeholder = "%s" if _database_url() else "?"
+    with _connect() as connection:
+        rows = connection.execute(
+            f"""SELECT id, case_id, observed_on, reported_trend, notes, created_at
+                FROM case_feedback WHERE case_id = {placeholder} ORDER BY created_at ASC""",
+            (case_id,),
+        ).fetchall()
+    result = [dict(row) for row in rows]
+    for row in result:
+        if isinstance(row.get("created_at"), datetime):
+            row["created_at"] = row["created_at"].isoformat()
+        row["source"] = "farmer_reported"
+    return result
+
+
+def update_case_report(case_id: str, report: dict[str, Any], status: str) -> None:
+    init_database()
+    postgres = _database_url() is not None
+    placeholder = "%s" if postgres else "?"
+    report_value = __import__("psycopg.types.json", fromlist=["Jsonb"]).Jsonb(report) if postgres else json.dumps(report, ensure_ascii=False)
+    with _connect() as connection:
+        connection.execute(
+            f"UPDATE diagnosis_cases SET status = {placeholder}, report_json = {placeholder} WHERE id = {placeholder}",
+            (status, report_value, case_id),
+        )
+
+
+def list_cases(limit: int = 50, offset: int = 0) -> list[dict[str, Any]]:
     init_database()
     placeholder = "%s" if _database_url() else "?"
     with _connect() as connection:
         rows = connection.execute(
             f"""SELECT id, created_at, crop, disease, location, status
-                FROM diagnosis_cases ORDER BY created_at DESC LIMIT {placeholder}""",
-            (max(1, min(limit, 100)),),
+                FROM diagnosis_cases ORDER BY created_at DESC LIMIT {placeholder} OFFSET {placeholder}""",
+            (max(1, min(limit, 100)), max(0, offset)),
         ).fetchall()
     result = [dict(row) for row in rows]
     for row in result:
@@ -222,4 +301,5 @@ def get_case(case_id: str) -> dict[str, Any] | None:
     if isinstance(result.get("created_at"), datetime):
         result["created_at"] = result["created_at"].isoformat()
     result["observations"] = list_case_observations(case_id)
+    result["feedback"] = list_case_feedback(case_id)
     return result
