@@ -203,5 +203,28 @@
       "Remove mummified fruit and dead or dying infected limbs, and clear leaf litter where practical to reduce sources of infection; this sanitation advice comes from New Hampshire Extension and needs local adaptation.",
       "Have cankered limbs assessed and prune only with appropriate orchard-pruning practice; the cited extension source describes pruning infected limbs in late fall to early spring in its own region, so do not copy its calendar directly to another climate."
     ]
+  },
+  {
+    "id": "CABI-PLANTWISEPLUS-KNOWLEDGE-BANK",
+    "title": "PlantwisePlus Knowledge Bank",
+    "crop": "multiple crops",
+    "disease": "multiple pests and diseases",
+    "scope": "index_only",
+    "content": "CABI PlantwisePlus Knowledge Bank provides technical factsheets, farmer factsheets, pest management decision guides, photosheets and country-specific plant health resources. It is a source discovery index, not itself a reviewed crop-disease treatment record. Retrieve and review the exact factsheet, confirm host crop, pest or disease, country/region, publication date and reuse terms before citing it. Do not use this index entry alone to authorize a treatment.",
+    "tags": [
+      "CABI",
+      "PlantwisePlus",
+      "technical factsheets",
+      "country-specific guidance",
+      "pest management decision guides",
+      "agricultural evidence"
+    ],
+    "publisher": "CABI",
+    "url": "https://plantwiseplusknowledgebank.org/",
+    "source_type": "expert_knowledge_bank_index",
+    "region": "global with country-specific resources",
+    "retrieved_on": "2026-12-08",
+    "review_status": "official_platform_description_checked_individual_factsheets_not_yet_reviewed",
+    "treatment_authorization": false
   }
 ]
