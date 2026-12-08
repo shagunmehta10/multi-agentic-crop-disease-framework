@@ -104,8 +104,8 @@ def run_dataset_vision_batch(root: str | Path | None = None, limit: int = MAX_DA
             "status": result.get("status", "unknown"),
             "diagnosis": diagnosis or None,
             "evidence_status": result.get("evidence_status", "not_evaluated"),
-            "treatment_status": (result.get("treatment_plan") or {}).get("status", "not_reached"),
-            "monitoring_status": result.get("status", "not_reached"),
+            "treatment_status": result.get("treatment_status", "not_reached"),
+            "monitoring_status": result.get("monitoring_status", "not_reached"),
             "feedback_retry_count": result.get("feedback_retry_count", 0),
             "messages": result.get("messages", []),
         })
