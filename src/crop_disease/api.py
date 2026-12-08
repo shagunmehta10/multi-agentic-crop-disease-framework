@@ -98,7 +98,15 @@ def dataset_analysis():
 
 @app.post("/workflow/run", tags=["workflow"])
 def workflow_run(limit: int = Query(default=25, ge=1, le=100)):
-    return run_dataset_vision_batch(limit=limit)
+    # Return both this batch's results and the durable case history so the UI
+    # can distinguish "no new cases" from "the database has no records".
+    payload = run_dataset_vision_batch(limit=limit)
+    payload["case_history"] = list_cases(limit)
+    payload["database_status"] = {
+        "connected": True,
+        "saved_cases_returned": len(payload["case_history"]),
+    }
+    return payload
 
 
 @app.get("/cases", tags=["history"])
