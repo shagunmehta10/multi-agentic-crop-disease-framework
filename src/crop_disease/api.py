@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from crop_disease import __version__
 from crop_disease.services.database import get_case, list_cases
 from crop_disease.services.dataset_catalog import inspect_dataset_directory, analyse_datasets
-from crop_disease.workflow import discover_dataset_images, run_dataset_vision_batch
+from crop_disease.workflow import DEFAULT_IMAGE_DATASET_DIR, discover_dataset_images, run_dataset_vision_batch
 
 app = FastAPI(
     title="AgroMultiAgent",
@@ -40,7 +40,7 @@ def workflow_status():
         "external_weather_api": False,
         "dataset_directory": catalog["directory"],
         "dataset_files": catalog["total_files"],
-        "dataset_image_directory": "data/image_datasets",
+        "dataset_image_directory": str(DEFAULT_IMAGE_DATASET_DIR),
         "dataset_images_available": len(images),
         "agents": ["vision", "reasoning", "treatment", "monitoring"],
         "shared_context": True,
@@ -56,8 +56,9 @@ def dataset_catalog():
 @app.get("/datasets/images", tags=["datasets"])
 def dataset_images():
     images = discover_dataset_images()
-    return {"directory": "data/image_datasets", "total_images": len(images),
-            "items": [{"path": str(p), "relative_path": str(p.relative_to(Path("data/image_datasets")))} for p in images[:500]]}
+    root = DEFAULT_IMAGE_DATASET_DIR
+    return {"directory": str(root), "total_images": len(images),
+            "items": [{"path": str(p), "relative_path": str(p.relative_to(root))} for p in images[:500]]}
 
 
 @app.get("/datasets/registry", tags=["datasets"])
