@@ -32,6 +32,7 @@ def treatment_agent(state: CropWorkflowState) -> CropWorkflowState:
     if reason:
         return {
             "status": "treatment_blocked",
+            "treatment_status": "treatment_blocked",
             "treatment_plan": {
                 "draft": None,
                 "status": "treatment_blocked",
@@ -60,6 +61,7 @@ def treatment_agent(state: CropWorkflowState) -> CropWorkflowState:
     )
     return {
         "status": "treatment_requires_review",
+        "treatment_status": "treatment_requires_review",
         "treatment_plan": {
             "draft": draft,
             "status": "treatment_requires_review",
