@@ -288,6 +288,42 @@
       "licence": "ICAR Data Use License; read full terms before use",
       "status": "official_dataset_download_and_file_validation_required",
       "validation_note": "Portal description reports real-field annotated rice and maize images. Download, inspect actual class counts, labels, provenance, files and licence before integrating."
+    },
+    {
+      "id": "plant_expert_vqa",
+      "name": "PlantExpertVQA",
+      "publisher": "SyedNazmusSakib et al. / Nature Scientific Data and Hugging Face",
+      "url": "https://huggingface.co/datasets/SyedNazmusSakib/PlantExpertVQA",
+      "doi": "10.57967/hf/9145",
+      "role": [
+        "multimodal_context_knowledge_base",
+        "vision_language_evaluation",
+        "disease_knowledge_cards"
+      ],
+      "coverage": {
+        "reported_crops": 38,
+        "reported_disease_conditions": 89,
+        "reported_images": 150841,
+        "reported_qa_pairs": 765186,
+        "knowledge_base_cards": 203
+      },
+      "modalities": [
+        "leaf_images",
+        "question_answer_pairs",
+        "severity_labels",
+        "symptoms",
+        "pathogen_taxonomy",
+        "transmission",
+        "environmental_risk_factors",
+        "management_strategies",
+        "image_provenance"
+      ],
+      "soil": false,
+      "weather": false,
+      "time_series": false,
+      "licence": "CC BY 4.0",
+      "status": "high_priority_candidate_card_and_paper_reviewed_download_and_schema_validation_required",
+      "validation_note": "Paper and dataset card describe 45 source datasets, image-disjoint splits, 203 structured disease knowledge cards, and two-phase review by practising botanists. Inspect exact files, provenance and licence before ingestion. QA pairs are generated from structured knowledge cards, so do not count them as 765,186 independent field observations."
     }
   ]
 }
