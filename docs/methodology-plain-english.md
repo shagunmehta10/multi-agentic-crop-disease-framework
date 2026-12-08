@@ -88,4 +88,17 @@ The backend exposes health, workflow status, dataset registry/catalogue, dataset
 
 The source repository does not contain the trained Keras or ONNX model weights. A real batch inference run requires the model artifact and its matching ordered class-name file. The PlantExpertVQA cards must be downloaded into the configured backend environment. PlantDoc and ETH wheat evaluations require their real datasets and a completed evaluation run. A full end-to-end test with real images, model weights, knowledge cards, database persistence, and frontend integration remains necessary.
 
-The methodology DOCX should be generated from this text after the document-generation capability is available. Deployment to Vercel and Render remains the final stage, after the local/repository workflow and real-data checks pass.
+The plain-English methodology is maintained in this Markdown file. A DOCX companion can be generated from this content for project documentation.
+
+## Deployment record (8 December 2026)
+
+The current `main` commit (`a1af598e3210fe65416c9a065a579bf8aa3e631b`) is deployed:
+
+- Dashboard: https://agromultiagent.vercel.app
+- Backend API: https://agromultiagent.onrender.com
+- Health endpoint: https://agromultiagent.onrender.com/health
+- API documentation: https://agromultiagent.onrender.com/docs
+
+The Vercel production deployment is READY. The Render backend build and deploy completed successfully and the service is LIVE. Render application logs confirm successful API health and dataset/workflow-status requests (HTTP 200). The GitHub Actions Python test job also passed for this commit.
+
+This confirms that the web dashboard and API are deployed, not that real model inference is complete. The repository currently contains class labels and evaluation metadata but no trained `.keras` or `.onnx` model weights. The backend image dataset folder contains only its README, not actual image samples. PlantExpertVQA cards, PlantDoc evaluation files and ETH wheat sequence data are not installed in the deployed service. Consequently, real image-batch inference, retrieval-grounded field evaluation and end-to-end real-data validation remain pending. Do not present the prototype as field-validated or as a source of autonomous pesticide advice.
