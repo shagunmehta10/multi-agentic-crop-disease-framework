@@ -198,6 +198,7 @@ def submit_case_feedback(case_id: str, feedback: FarmerFeedback):
         from crop_disease.services.reporting import build_case_report
         safe_report = build_case_report({
             "diagnosis": diagnosis,
+            "reasoning_summary": reasoning.get("reasoning_summary"),
             "retrieved_evidence": reasoning.get("retrieved_evidence", []),
             "treatment_plan": treatment.get("treatment_plan"),
         })
