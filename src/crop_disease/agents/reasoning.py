@@ -5,6 +5,11 @@ from crop_disease.services.retrieval import retrieve_evidence
 from crop_disease.state import CropWorkflowState
 
 
+def _is_healthy_prediction(disease: str) -> bool:
+    normalized = " ".join(str(disease).replace("_", " ").casefold().split())
+    return normalized in {"healthy", "healthy leaf", "no disease", "no disease detected"}
+
+
 def reasoning_agent(state: CropWorkflowState) -> CropWorkflowState:
     diagnosis = state.get("diagnosis")
     if not diagnosis:
@@ -21,6 +26,35 @@ def reasoning_agent(state: CropWorkflowState) -> CropWorkflowState:
             "messages": ["Crop and disease labels are required before evidence retrieval."],
         }
 
+    if _is_healthy_prediction(disease):
+        summary = {
+            "crop": crop,
+            "disease": disease,
+            "growth_stage": state.get("growth_stage"),
+            "location": state.get("location"),
+            "exact_match_source_count": 0,
+            "specific_source_count": 0,
+            "reviewed_source_count": 0,
+            "treatment_authorized_source_count": 0,
+            "verified_treatment_source_count": 0,
+            "context_card_count": 0,
+            "general_source_count": 0,
+            "sources": [],
+            "limitations": [
+                "A healthy classifier prediction is not proof that the plant is disease-free.",
+                "Recheck the plant if symptoms appear or worsen.",
+            ],
+        }
+        return {
+            "retrieved_evidence": [],
+            "evidence_status": "not_applicable_healthy_prediction",
+            "status": "reasoning_complete",
+            "reasoning_summary": summary,
+            "messages": [
+                "The Vision Agent predicted a healthy class. Disease-specific evidence retrieval is not applicable, and no treatment should be suggested."
+            ],
+        }
+
     evidence = retrieve_evidence(crop, disease)
     exact_match = [
         item for item in evidence
@@ -30,9 +64,6 @@ def reasoning_agent(state: CropWorkflowState) -> CropWorkflowState:
         and str(item.get("disease", "")).strip().casefold() == str(disease).strip().casefold()
         and item.get("url") and item.get("publisher")
     ]
-    # Evidence discovery and treatment permission are separate decisions.
-    # A reviewed regional source can support reasoning even when it is not
-    # authorised for treatment in the user's region.
     reviewed = [item for item in exact_match if item.get("review_status") == "reviewed_full_text"]
     authorised = [
         item for item in reviewed
@@ -47,8 +78,6 @@ def reasoning_agent(state: CropWorkflowState) -> CropWorkflowState:
         and str(item.get("disease", "")).strip().casefold() == str(disease).strip().casefold()
     ]
 
-    # Keep traceable exact-match sources for the report. Treatment independently
-    # revalidates exact crop/disease, full-text review and authorization.
     retrieved = exact_match + context_cards + general
     summary = {
         "crop": crop,
@@ -58,6 +87,10 @@ def reasoning_agent(state: CropWorkflowState) -> CropWorkflowState:
         "exact_match_source_count": len(exact_match),
         "specific_source_count": len(exact_match),
         "reviewed_source_count": len(reviewed),
+        "full_text_review_pending_source_count": sum(
+            1 for item in exact_match
+            if item.get("review_status") != "reviewed_full_text"
+        ),
         "treatment_authorized_source_count": len(authorised),
         "verified_treatment_source_count": len(authorised),
         "context_card_count": len(context_cards),
@@ -81,16 +114,28 @@ def reasoning_agent(state: CropWorkflowState) -> CropWorkflowState:
         ],
     }
 
-    if not reviewed:
+    if not exact_match:
         return {
             "retrieved_evidence": retrieved,
             "evidence_status": "disease_specific_evidence_missing",
             "status": "evidence_insufficient",
             "reasoning_summary": summary,
             "messages": [
-                f"No reviewed full-text source exactly matching {crop} — {disease} was found.",
+                f"No traceable source exactly matching {crop} — {disease} was found.",
                 f"Retained {len(context_cards)} matching PlantExpertVQA context card(s) for research context only.",
                 "General IPM references and dataset cards cannot authorize a treatment recommendation.",
+            ],
+        }
+
+    if not reviewed:
+        return {
+            "retrieved_evidence": retrieved,
+            "evidence_status": "disease_specific_evidence_available",
+            "status": "reasoning_complete",
+            "reasoning_summary": summary,
+            "messages": [
+                f"Found {len(exact_match)} exact crop-and-disease reference(s) for {crop} — {disease}.",
+                "At least one reference still needs full-text review and local applicability checks; none of these records authorizes treatment.",
             ],
         }
 
