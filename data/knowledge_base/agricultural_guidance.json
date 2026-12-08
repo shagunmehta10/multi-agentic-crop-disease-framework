@@ -206,11 +206,11 @@
   },
   {
     "id": "HP-HORT-APPLE-SCAB-2024",
-    "title": "Package of Practices for Horticultural Crops — Apple: Disease and Insect Pest Management",
+    "title": "Package of Practices: High Density Plantation of Apple — Apple Scab Management",
     "crop": "Apple",
     "disease": "Apple scab",
     "scope": "crop_disease",
-    "content": "Full text section reviewed: Himachal Pradesh Department of Horticulture, Package of Practices for Horticultural Crops, chapter 12, disease management, page 27. Identifies apple scab caused by Venturia inaequalis and describes olive-green to brown lesions on leaves and superficial corky lesions on fruit. The publication describes field sanitation by collecting and destroying fallen leaves in winter and pruning to improve air circulation and foliage drying. It also refers growers to the current University and Directorate of Horticulture spray schedule. This record is for disease-specific identification and non-chemical context only. It does not authorize pesticide products, rates, spray schedules, or treatment outside the source's Himachal Pradesh context.",
+    "content": "Full-text source checked: H.P. Horticulture Development Society, Package of Practices for High Density Plantation of Apple (Ad hoc-Version-II), section 10.1, page 20. Identifies Venturia inaequalis as the causal organism and describes olive-green patches on young leaves. The source describes non-chemical field sanitation (collect and destroy fallen leaves in winter) and pruning to improve air movement and foliage drying. It refers growers to the fungicidal spray schedule recommended by the University and Department of Horticulture, but this record does not authorize any specific chemical product, rate, or spray schedule. Himachal Pradesh guidance is not a substitute for current Punjab Agricultural University/local horticulture advice.",
     "tags": [
       "apple",
       "apple scab",
@@ -221,44 +221,17 @@
       "canopy pruning",
       "air circulation"
     ],
-    "publisher": "Department of Horticulture, Government of Himachal Pradesh, India",
-    "url": "https://eudyan.hp.gov.in/cms/media/lnzefktl/20240514english.pdf",
-    "source_type": "official_state_government_horticulture_guidance",
+    "publisher": "H.P. Horticulture Development Society / Himachal Pradesh Horticulture Development Project",
+    "url": "https://eudyan.hp.gov.in/UploadedFiles/publicawareness/popenglish.pdf",
+    "source_type": "official_state_horticulture_package_of_practices",
     "region": "India: Himachal Pradesh",
     "retrieved_on": "2026-12-08",
     "review_status": "reviewed_full_text",
     "treatment_authorization": false,
     "treatment_authorization_scope": "none",
     "cultural_guidance": [],
-    "regional_transfer_note": "Use as disease-specific reference context only. Obtain current Punjab/local horticulture guidance before any treatment decision."
-  },
-  {
-    "id": "NIPHM-TOMATO-LATE-BLIGHT",
-    "title": "AESA Based IPM Package for Tomato",
-    "crop": "Tomato",
-    "disease": "Late blight",
-    "scope": "crop_disease",
-    "content": "Full text reviewed: National Institute of Plant Health Management (NIPHM), Government of India, AESA Based IPM Package for Tomato. The disease index identifies tomato late blight caused by Phytophthora infestans and lists its regional distribution as Odisha, Himachal Pradesh, Jammu and Kashmir, Rajasthan, Uttar Pradesh, Karnataka and Tamil Nadu. The crop-stage IPM table includes cultural control for Alternaria blight and late blight: field sanitation, destruction of alternate hosts and light irrigation. The package's listed regional distribution does not include Punjab. This source is therefore useful for exact disease reference and research context, but it does not authorize a treatment recommendation for Punjab or chemical advice.",
-    "tags": [
-      "tomato",
-      "late blight",
-      "Phytophthora infestans",
-      "NIPHM",
-      "India",
-      "field sanitation",
-      "alternate hosts",
-      "regional applicability"
-    ],
-    "publisher": "National Institute of Plant Health Management (NIPHM), Government of India",
-    "url": "https://niphm.gov.in/IPMPackages/Tomato.pdf",
-    "source_type": "official_government_ipm_package",
-    "region": "India: regional distribution excludes Punjab in this package",
-    "retrieved_on": "2026-12-08",
-    "review_status": "reviewed_full_text",
-    "treatment_authorization": false,
-    "treatment_authorization_scope": "none",
-    "cultural_guidance": [],
-    "regional_transfer_note": "This source's listed tomato late-blight regions do not include Punjab. Use as disease-specific reference context only; obtain current Punjab Agricultural University or local horticulture guidance before treatment."
+    "regional_transfer_note": "Himachal Pradesh source; for a Punjab orchard, verify all advice with current Punjab Agricultural University or local horticulture authorities.",
+    "publication_year": 2020
   },
   {
     "id": "CABI-PLANTWISEPLUS-KNOWLEDGE-BANK",
