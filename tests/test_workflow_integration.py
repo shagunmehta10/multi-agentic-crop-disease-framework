@@ -121,6 +121,7 @@ async def test_workflow_preserves_blocked_treatment_status(monkeypatch):
     def blocked_treatment(state):
         return {
             "status": "treatment_blocked",
+            "treatment_status": "treatment_blocked",
             "treatment_plan": {"status": "treatment_blocked", "requires_expert_review": True},
             "messages": ["No verified source."],
         }
