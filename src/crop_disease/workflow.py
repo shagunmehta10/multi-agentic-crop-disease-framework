@@ -153,13 +153,19 @@ def run_dataset_vision_batch(root: str | Path | None = None, limit: int = MAX_DA
         report = result.get("case_report") or {}
         diagnosis = result.get("diagnosis") or {}
         case = save_case(report, crop=diagnosis.get("crop"), location=None)
+        case_report = result.get("case_report") or {}
+        evidence_report = case_report.get("evidence") or {}
+        treatment_report = case_report.get("treatment") or {}
         outcomes.append({
             "case_id": case["id"],
             "dataset_image": str(image_path),
             "status": result.get("status", "unknown"),
             "diagnosis": diagnosis or None,
             "evidence_status": result.get("evidence_status", "not_evaluated"),
+            "evidence_sources": evidence_report.get("sources", []),
+            "reasoning_summary": case_report.get("reasoning"),
             "treatment_status": result.get("treatment_status", "not_reached"),
+            "treatment_reason": treatment_report.get("reason"),
             "monitoring_status": result.get("monitoring_status", "not_reached"),
             "feedback_retry_count": result.get("feedback_retry_count", 0),
             "messages": result.get("messages", []),
