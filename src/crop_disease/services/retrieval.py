@@ -93,7 +93,38 @@ def _plant_expert_document(card: dict[str, Any], index: int) -> dict[str, Any] |
     }
 
 
+def _ensure_plant_expert_cards(path: Path) -> None:
+    """Fetch the small CC BY 4.0 knowledge-card file on demand when absent.
+
+    The file is cached on the service filesystem for the lifetime of the
+    instance. It is context-only and never grants treatment authorization.
+    """
+    if path.is_file() or os.getenv("PLANTEXPERT_AUTO_DOWNLOAD", "true").lower() not in {"1", "true", "yes"}:
+        return
+    from huggingface_hub import hf_hub_download
+    import shutil
+    from tempfile import NamedTemporaryFile
+
+    source = Path(hf_hub_download(
+        repo_id="rajeshmlresearch/PlantExpertVQA",
+        filename="disease_kb/all_cards.jsonl",
+        repo_type="dataset",
+    ))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with source.open("rb") as src, NamedTemporaryFile(dir=path.parent, prefix=".plantexpert-", delete=False) as tmp:
+        shutil.copyfileobj(src, tmp)
+        temporary = Path(tmp.name)
+    temporary.replace(path)
+
+
 def load_plant_expert_cards(path: Path = DEFAULT_PLANTEXPERT_PATH) -> list[dict[str, Any]]:
+    if not path.is_file():
+        try:
+            _ensure_plant_expert_cards(path)
+        except Exception:
+            # Retrieval remains available for manually curated evidence when
+            # the public dataset host is temporarily unavailable.
+            return []
     if not path.is_file():
         return []
     documents = []
