@@ -7,6 +7,7 @@ Treatment feedback route is available when a dated follow-up reports worsening.
 from __future__ import annotations
 
 import gc
+import json
 import os
 from pathlib import Path
 from typing import Any
@@ -130,6 +131,22 @@ def run_dataset_vision_batch(root: str | Path | None = None, limit: int = MAX_DA
     requested_limit = limit
     limit = min(limit, MAX_DATASET_IMAGES_PER_RUN)
     memory_before = memory_status()
+    # Refresh only files owned by our prior PlantVillage bootstrap when its
+    # manifest records the older class-only sampler. Never touch user images.
+    if root is None:
+        manifest_path = DEFAULT_IMAGE_DATASET_DIR / "dataset_manifest.json"
+        if manifest_path.is_file():
+            try:
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                manifest = {}
+            if (
+                manifest.get("dataset") == "geraldmc/plantvillage-tiny"
+                and manifest.get("sampling") != "crop-round-robin-v2; one per crop family before additional classes within a crop"
+            ):
+                for generated_image in DEFAULT_IMAGE_DATASET_DIR.rglob("pv_test_*.jpg"):
+                    generated_image.unlink(missing_ok=True)
+                manifest_path.unlink(missing_ok=True)
     images = discover_dataset_images(root, limit)
     bootstrap_result = None
     bootstrap_stage = "model_artifacts"
