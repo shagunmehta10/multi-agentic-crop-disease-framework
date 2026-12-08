@@ -88,17 +88,13 @@ def build_case_report(state: dict[str, Any]) -> dict[str, Any]:
             "chemical_dosages_generated": bool(plan.get("chemical_dosages_generated", False)),
         }
 
-    weather = state.get("weather_context")
-    weather_report = {
-        "available": bool(weather),
-        "interpretation": (
-            "Environmental context only; does not establish disease causation."
-        ),
+    context_report = {
+        "growth_stage": state.get("growth_stage"),
+        "location": state.get("location"),
+        "dataset_source": state.get("dataset_source"),
+        "sequence_id": state.get("sequence_id"),
+        "treatment_history_count": len(state.get("treatment_history") or []),
     }
-    if isinstance(weather, dict):
-        for key in ("latitude", "longitude", "start_date", "end_date", "parameters"):
-            if key in weather and isinstance(weather[key], (str, int, float, list, dict)):
-                weather_report[key] = weather[key]
 
     follow_up = state.get("follow_up")
     follow_up_report = None
@@ -135,8 +131,8 @@ def build_case_report(state: dict[str, Any]) -> dict[str, Any]:
             "end_date": (baseline + timedelta(days=7)).isoformat(),
             "description": "Seven-day observation window. Re-photograph the same plant and leaf area around Day 3 and Day 7. A new image is required at each checkpoint; this plan does not infer future disease change.",
             "checkpoints": [
-                {"day": 3, "label": "Early check", "date": (baseline + timedelta(days=3)).isoformat(), "action": "Upload a new photo of the same leaf/plant under similar lighting. Compare visible affected area and consult an expert if symptoms worsen."},
-                {"day": 7, "label": "Reassessment", "date": (baseline + timedelta(days=7)).isoformat(), "action": "Upload another comparable photo. Review whether symptoms are stable, improving or worsening; seek local agricultural advice before treatment."},
+                {"day": 3, "label": "Early check", "date": (baseline + timedelta(days=3)).isoformat(), "action": "Compare the next dated observation for the same dataset sequence and consult an expert if symptoms worsen."},
+                {"day": 7, "label": "Reassessment", "date": (baseline + timedelta(days=7)).isoformat(), "action": "Review the next comparable dataset observation. Seek local agricultural advice before treatment."},
             ],
             "status": "awaiting_follow_up_image",
         }
@@ -158,7 +154,7 @@ def build_case_report(state: dict[str, Any]) -> dict[str, Any]:
                 "reviewed crop/disease records can pass the treatment evidence gate."
             ),
         },
-        "weather": weather_report,
+        "context": {key: value for key, value in context_report.items() if value is not None},
         "treatment": treatment_report,
         "follow_up": follow_up_report,
         "messages": [
@@ -169,7 +165,6 @@ def build_case_report(state: dict[str, Any]) -> dict[str, Any]:
             "Model predictions are not expert-confirmed diagnoses.",
             "Softmax scores are uncalibrated unless a separate calibration study establishes otherwise.",
             "Retrieved sources require regional and current applicability review.",
-            "Weather association does not establish disease causation.",
             "Mask-area change alone does not establish disease severity or treatment effectiveness.",
         ],
     }
