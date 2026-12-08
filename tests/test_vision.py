@@ -5,10 +5,11 @@ def test_class_name_is_split_into_crop_and_disease():
     assert _split_class_name("Tomato___Early_blight") == ("Tomato", "Early blight")
 
 
-def test_vision_agent_waits_for_image():
+def test_vision_agent_waits_for_dataset_image():
     result = vision_agent({})
-    assert result["status"] == "awaiting_image"
+    assert result["status"] == "awaiting_dataset_image"
     assert "diagnosis" not in result
+    assert "configured dataset folder" in result["messages"][0]
 
 
 def test_vision_agent_does_not_predict_without_model(tmp_path, monkeypatch):
@@ -83,3 +84,4 @@ def test_vision_agent_accepts_onnx_model_configuration(tmp_path, monkeypatch):
     result = vision_agent({"image_path": "leaf.jpg", "crop_name": "Tomato"})
     assert result["status"] == "diagnosis_generated"
     assert result["diagnosis"]["disease"] == "Early blight"
+}
