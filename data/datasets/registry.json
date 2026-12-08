@@ -1,7 +1,7 @@
 {
   "registry_version": "1.0",
   "last_reviewed": "2026-12-08",
-  "policy": "A dataset is not marked ready until its actual files, schema, provenance, licence and labels have been checked. Separate sources must not be joined without valid location and time keys.",
+  "policy": "Strictly separate image datasets, context-only QA/knowledge cards, authoritative evidence documents, and weather/soil observations. Never merge without validated crop, geography, time and provenance keys. Treatment claims require reviewed, region-appropriate primary or official extension evidence.",
   "datasets": [
     {
       "id": "plantvillage",
@@ -257,7 +257,7 @@
       "time_series": null,
       "licence": "Access is free; reuse, bulk download and redistribution rights must be checked per content item",
       "status": "authoritative_retrieval_source_manual_ingestion_and_rights_review_required",
-      "validation_note": "CABI describes scientist-authored technical factsheets and country-specific management resources. Do not scrape or redistribute wholesale without permission; preserve each factsheet's own author, region, date and terms."
+      "validation_note": "CABI PMDG API requires an API key and access is scoped by entitlement. Use only individually accessible and rights-reviewed factsheets unless authorised API access is configured; do not assume open bulk download."
     },
     {
       "id": "icar_iasri_rice_maize_images",
@@ -266,8 +266,7 @@
       "url": "https://aikosh.indiaai.gov.in/home/datasets/details/crop_disease_and_insect_pest_image_dataset_for_rice_and_maize.html",
       "doi": null,
       "role": [
-        "field_image_vision_validation",
-        "rice_maize_image_training_candidate"
+        "india_field_image_vision_validation"
       ],
       "coverage": {
         "reported_crops": 2,
@@ -287,7 +286,7 @@
       "time_series": false,
       "licence": "ICAR Data Use License; read full terms before use",
       "status": "official_dataset_download_and_file_validation_required",
-      "validation_note": "Portal description reports real-field annotated rice and maize images. Download, inspect actual class counts, labels, provenance, files and licence before integrating."
+      "validation_note": "Vision lane only. The portal describes real-field expert-annotated rice and maize images under ICAR Data Use License. Do not use this image dataset as textual treatment evidence. Inspect archive and licence before integration."
     },
     {
       "id": "plant_expert_vqa",
@@ -296,7 +295,7 @@
       "url": "https://huggingface.co/datasets/SyedNazmusSakib/PlantExpertVQA",
       "doi": "10.57967/hf/9145",
       "role": [
-        "multimodal_context_knowledge_base",
+        "separate_context_only",
         "vision_language_evaluation",
         "disease_knowledge_cards"
       ],
@@ -322,8 +321,8 @@
       "weather": false,
       "time_series": false,
       "licence": "CC BY 4.0",
-      "status": "download_script_added_execution_and_schema_validation_required",
-      "validation_note": "Paper and dataset card describe 45 source datasets, image-disjoint splits, 203 structured disease knowledge cards, and two-phase review by practising botanists. Inspect exact files, provenance and licence before ingestion. QA pairs are generated from structured knowledge cards, so do not count them as 765,186 independent field observations. A reproducible bootstrap script is available at scripts/bootstrap_public_datasets.py; the card file is not installed until that script is run on the target host or durable volume."
+      "status": "separate_context_loader_only_not_evidence",
+      "validation_note": "Never merge with image labels, official evidence records, or treatment approvals. The cards are context only; they are not independent field observations and do not authorize treatment."
     }
   ]
 }
