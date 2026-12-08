@@ -159,6 +159,7 @@ async function openCase(caseId) {
   } catch (error) { detail.innerHTML = '<div class="error">' + escapeHTML(error.message) + "</div>"; }
 }
 function renderCaseDetail(item) {
+  const detail = $("#report-detail");
   const report = item.report || {};
   const diagnosis = report.diagnosis || {};
   const evidence = report.evidence || {};
