@@ -106,7 +106,7 @@ def _ensure_plant_expert_cards(path: Path) -> None:
     from tempfile import NamedTemporaryFile
 
     source = Path(hf_hub_download(
-        repo_id="rajeshmlresearch/PlantExpertVQA",
+        repo_id="SyedNazmusSakib/PlantExpertVQA",
         filename="disease_kb/all_cards.jsonl",
         repo_type="dataset",
     ))
