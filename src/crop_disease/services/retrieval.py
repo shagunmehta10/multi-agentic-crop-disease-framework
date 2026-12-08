@@ -239,7 +239,10 @@ def retrieve_evidence(
     if top_k < 1:
         raise ValueError("top_k must be at least 1")
     docs = load_documents() if documents is None else [
-        item for item in documents if validate_document(item)
+        item for item in documents
+        if validate_document(item)
+        and item.get("dataset_source") != "PlantExpertVQA"
+        and item.get("source_type") != "expert_curated_dataset_knowledge_card"
     ]
     if not docs:
         return []
