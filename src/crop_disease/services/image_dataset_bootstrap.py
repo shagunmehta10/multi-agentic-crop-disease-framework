@@ -85,7 +85,7 @@ def bootstrap_plantvillage_test_sample(
     manifest = {
         "dataset": DATASET_ID,
         "revision": DATASET_REVISION,
-        "license": "CC0-1.0 as stated by the dataset publisher; verify upstream terms before redistribution",
+        "license": "Upstream PlantVillage is CC BY-SA 3.0; the mirror lists CC0-1.0. Preserve upstream attribution and review rights before redistribution.",
         "source_split": "test metadata field in the publisher's leaf-grouped re-packaging",
         "images_downloaded": len(downloaded),
         "class_names_matched": sorted({item["label"] for item in downloaded}),
