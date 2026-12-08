@@ -301,6 +301,7 @@ runButton?.addEventListener("click", async () => {
   }
 });
 $("#refresh-datasets")?.addEventListener("click", loadRegistry);
+$("#reload-reports")?.addEventListener("click", loadAllCases);
 request("/health").then(() => loadOverview()).catch(error => {
   $("#api-status").textContent = "Connection issue";
   $("#api-status").title = error.message;
