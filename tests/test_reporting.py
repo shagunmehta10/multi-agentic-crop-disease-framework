@@ -74,3 +74,30 @@ def test_report_handles_no_model_or_evidence():
     assert report["diagnosis"] is None
     assert report["evidence"]["sources"] == []
     assert report["treatment"] is None
+
+
+def test_report_matches_sources_using_reasoning_canonical_labels():
+    source = {
+        "id": "cherry-powdery-mildew",
+        "title": "Cherry powdery mildew extension guide",
+        "publisher": "University Extension",
+        "url": "https://example.org/cherry-powdery-mildew",
+        "scope": "crop_disease",
+        "crop": "Cherry (including sour)",
+        "disease": "Powdery mildew",
+        "review_status": "full_text_review_pending",
+        "treatment_authorization": False,
+    }
+    report = build_case_report({
+        "diagnosis": {"crop": "Cherry", "disease": "Powdery mildew"},
+        "reasoning_summary": {
+            "crop": "Cherry (including sour)",
+            "disease": "Powdery mildew",
+            "sources": [{"id": "cherry-powdery-mildew"}],
+        },
+        "retrieved_evidence": [source],
+    })
+    citation = report["evidence"]["sources"][0]
+    assert citation["matches_predicted_crop_and_disease"] is True
+    assert citation["review_status"] == "full_text_review_pending"
+    assert citation["treatment_authorized_by_record"] is False
