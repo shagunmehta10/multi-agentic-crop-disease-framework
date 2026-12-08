@@ -1,8 +1,42 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AgroMind | Crop health</title><link rel="stylesheet" href="/styles.css"></head>
-<body><aside class="sidebar"><a class="brand" href="/">AgroMind<span>Crop health workspace</span></a><nav><button class="nav active" data-view="home">Overview</button><button class="nav" data-view="diagnose">New diagnosis</button><button class="nav" data-view="history">Case history</button></nav><p class="side-note">Research prototype<br><small>Model outputs require expert review.</small></p></aside>
-<main><header><div><small class="eyebrow">CROP HEALTH WORKSPACE</small><h1 id="heading">A clearer view of crop health.</h1></div><span id="api-status">Checking API…</span></header>
-<section id="home" class="view"><div class="intro"><small class="eyebrow">OBSERVE · UNDERSTAND · MONITOR</small><h2>Make informed decisions<br>for healthier crops.</h2><p>Review a leaf image, explore supporting evidence and keep a record of observations.</p><button class="primary" data-open="diagnose">Start a diagnosis</button></div><div class="section-title"><div><small class="eyebrow">WORKSPACE</small><h2>At a glance</h2></div></div><div class="stats"><article><small>Saved cases</small><strong id="case-count">—</strong></article><article><small>Workflow</small><strong>4 agents</strong><span>Vision · Reasoning · Treatment · Monitoring</span></article><article><small>Weather data</small><strong>NASA POWER</strong><span>NASA POWER context when GPS is available</span></article></div><div class="section-title"><h2>Recent cases</h2><button class="link" data-open="history">View all</button></div><div id="recent" class="records">Loading…</div></section>
-<section id="diagnose" class="view hidden"><div class="section-title"><div><small class="eyebrow">IMAGE ANALYSIS</small><h2>New diagnosis</h2><p>Upload a clear photo of one affected leaf. We automatically capture the observation time and, with your permission, GPS coordinates.</p></div></div><form id="form" class="layout"><div class="panel"><label class="label">LEAF IMAGE <span>Required · JPG, PNG or WebP · Max 10 MB</span></label><input type="file" id="image" name="image" accept="image/jpeg,image/png,image/webp" required><img id="preview" class="preview hidden" alt="Selected leaf preview"><div class="capture-meta"><span id="capture-status">Date and time will be captured automatically.</span><span id="location-status">Location permission will be requested when you analyse the image. If unavailable, analysis still continues.</span></div><label class="consent"><input type="checkbox" id="retain-images"> I agree to securely retain this photo and future follow-up photos with this case so they can be compared. Photos are not retained if this remains unchecked.</label><button class="primary" id="submit" type="submit">Analyse image</button></div><aside class="panel explanation"><small class="eyebrow">HOW IT WORKS</small><h3>A traceable four-agent workflow</h3><ol><li><b>Vision</b><span>Classifies the image using MobileNetV2.</span></li><li><b>Reasoning</b><span>Considers crop context, sources and optional weather.</span></li><li><b>Treatment</b><span>Checks evidence before any recommendation.</span></li><li><b>Monitoring</b><span>Creates a 7-day follow-up window with Day 3 and Day 7 review reminders.</span></li></ol><p class="note">PlantVillage-trained model results may differ on field images. Scores are uncalibrated and are not disease probabilities.</p></aside></form><div id="result" class="panel result hidden"></div><div id="follow-up-panel" class="panel result hidden"><small class="eyebrow">CASE MONITORING</small><h3>Record a follow-up photo</h3><p class="note">Upload a photo of the same leaf. The app captures time and GPS automatically. Image retention consent is required. At this stage, the system stores paired photos and metadata; validated disease-progression comparison is not available yet.</p><form id="follow-up-form"><input type="file" id="follow-up-image" accept="image/jpeg,image/png,image/webp" required><label class="consent"><input type="checkbox" id="follow-up-consent" required> I consent to retaining this follow-up photo with the original case.</label><button class="primary" id="follow-up-submit" type="submit">Save follow-up photo</button></form><div id="follow-up-result"></div></div></section>
-<section id="history" class="view hidden"><div class="section-title"><div><small class="eyebrow">SAVED RECORDS</small><h2>Case history</h2></div><button class="link" id="refresh">Refresh</button></div><div id="all-records" class="records">Loading…</div></section>
-<footer>AGROMIND · MULTI-AGENTIC CROP DISEASE FRAMEWORK <span>Research prototype</span></footer></main><script src="/app.js" defer></script></body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AgroMind | Crop intelligence</title><link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<aside class="sidebar">
+  <a class="brand" href="/">AgroMind<span>Crop intelligence workspace</span></a>
+  <nav>
+    <button class="nav active" data-view="overview">Overview</button>
+    <button class="nav" data-view="datasets">Datasets</button>
+    <button class="nav" data-view="analysis">Run analysis</button>
+  </nav>
+  <p class="side-note">Research prototype<br><small>Results depend on the quality and coverage of source datasets.</small></p>
+</aside>
+<main>
+<header><div><small class="eyebrow">AUTOMATED CROP HEALTH WORKSPACE</small><h1 id="heading">A clearer view of crop health.</h1></div><span id="api-status">Checking API…</span></header>
+<section id="overview" class="view">
+  <div class="intro"><small class="eyebrow">OBSERVE · ANALYSE · REVIEW</small><h2>Understand crop disease<br>through agricultural data.</h2><p>AgroMind scans approved datasets already available to the system. No manual leaf-image upload is needed.</p><button class="primary" data-open="analysis">Run dataset analysis</button></div>
+  <div class="section-title"><div><small class="eyebrow">WORKSPACE</small><h2>At a glance</h2></div></div>
+  <div class="stats">
+    <article><small>Dataset files found</small><strong id="file-count">—</strong><span>CSV and JSON files</span></article>
+    <article><small>Usable datasets</small><strong id="usable-count">—</strong><span>Crop and disease fields detected</span></article>
+    <article><small>Workflow</small><strong>5 stages</strong><span>Ingestion · Analysis · Reasoning · Treatment · Monitoring</span></article>
+  </div>
+  <div class="section-title"><h2>How the system works</h2></div>
+  <div class="panel"><ol><li>Read approved local datasets and validate their structure.</li><li>Summarise crop and disease records, with soil/weather fields only where present.</li><li>Review evidence and uncertainty before treatment guidance.</li><li>Track later observations where stable farm, plot and date identifiers exist.</li></ol><p class="note">Treatment guidance and monitoring outcomes require verified sources and human review. A dataset summary is not a disease forecast.</p></div>
+</section>
+<section id="datasets" class="view hidden">
+  <div class="section-title"><div><small class="eyebrow">SOURCE REGISTER</small><h2>Dataset catalogue</h2><p>Planned and existing sources, their roles and verification status.</p></div><button class="link" id="refresh-datasets">Refresh</button></div>
+  <div id="dataset-list" class="records">Loading dataset register…</div>
+  <div class="panel note">A listed source is not automatically installed or approved for training. We verify the actual files, labels, licence and provenance before use.</div>
+</section>
+<section id="analysis" class="view hidden">
+  <div class="section-title"><div><small class="eyebrow">AUTOMATED DATA ANALYSIS</small><h2>Run dataset analysis</h2><p>Scan the configured dataset directory on the backend.</p></div></div>
+  <div class="panel"><p>Dataset folder: <code>data/datasets/</code></p><p class="note">Add approved CSV or JSON datasets to the backend folder. The system will inspect crop, disease, date, location, weather and soil columns it can identify. It will not invent missing values or join unrelated sources.</p><button class="primary" id="run-analysis">Scan and analyse datasets</button><div id="analysis-result" class="result hidden"></div></div>
+</section>
+<footer>AGROMIND · MULTI-AGENTIC CROP DISEASE FRAMEWORK <span>Research prototype</span></footer>
+</main>
+<script src="/app.js" defer></script>
+</body></html>
