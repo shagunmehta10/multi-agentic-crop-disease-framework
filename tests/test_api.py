@@ -4,6 +4,16 @@ from fastapi.testclient import TestClient
 client = TestClient(app)
 
 
+def test_api_root_lists_health_and_documentation_routes():
+    response = client.get("/")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["status"] == "online"
+    assert payload["health"] == "/health"
+    assert payload["documentation"] == "/docs"
+    assert "run_four_agents" in payload["endpoints"]
+
+
 def test_health_reports_dataset_multi_agent_mode():
     response = client.get("/health")
     assert response.status_code == 200
