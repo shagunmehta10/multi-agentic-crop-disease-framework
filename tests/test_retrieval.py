@@ -113,3 +113,61 @@ def test_curated_evidence_loader_does_not_merge_plant_expert_cards(tmp_path, mon
     loaded = retrieval.load_documents(kb)
     assert [item["id"] for item in loaded] == ["icar"]
     assert all(item.get("dataset_source") != "PlantExpertVQA" for item in loaded)
+
+
+def test_healthy_prediction_skips_disease_evidence_and_treatment():
+    from crop_disease.agents.reasoning import reasoning_agent
+    from crop_disease.agents.treatment import treatment_agent
+
+    state = {"diagnosis": {"crop": "Blueberry", "disease": "healthy"}}
+    reasoning = reasoning_agent(state)
+    assert reasoning["evidence_status"] == "not_applicable_healthy_prediction"
+    assert reasoning["retrieved_evidence"] == []
+    treatment = treatment_agent({**state, **reasoning})
+    assert treatment["status"] == "treatment_not_indicated"
+    assert treatment["treatment_status"] == "not_indicated"
+    assert treatment["treatment_plan"]["draft"] is None
+
+
+def test_exact_but_not_fully_reviewed_extension_source_is_reported_not_authorized():
+    from crop_disease.agents.reasoning import reasoning_agent
+    from crop_disease.agents.treatment import treatment_agent
+    from crop_disease.services import retrieval
+
+    source = {
+        **_doc("extension", "Grape Black rot", "crop_disease", "Grape", "Black rot"),
+        "review_status": "official_extension_reference_checked_full_text_review_pending",
+        "treatment_authorization": False,
+        "treatment_authorization_scope": "none",
+    }
+    state = {"diagnosis": {"crop": "Grape", "disease": "Black rot"}}
+    original = retrieval.retrieve_evidence
+    retrieval.retrieve_evidence = lambda crop, disease: [source]
+    try:
+        reasoning = reasoning_agent(state)
+    finally:
+        retrieval.retrieve_evidence = original
+    assert reasoning["evidence_status"] == "disease_specific_evidence_available"
+    assert reasoning["reasoning_summary"]["reviewed_source_count"] == 0
+    assert reasoning["reasoning_summary"]["full_text_review_pending_source_count"] == 1
+    treatment = treatment_agent({**state, **reasoning})
+    assert treatment["status"] == "treatment_blocked"
+    assert treatment["treatment_plan"]["draft"] is None
+
+
+def test_extension_evidence_records_are_exact_and_non_authorizing():
+    from pathlib import Path
+    from crop_disease.services.retrieval import load_documents
+
+    records = load_documents(Path("data/knowledge_base/agricultural_guidance.json"))
+    expected = {
+        ("Cherry (including sour)", "Powdery mildew"),
+        ("Corn (maize)", "Cercospora leaf spot Gray leaf spot"),
+        ("Grape", "Black rot"),
+    }
+    found = {(item["crop"], item["disease"]) for item in records}
+    assert expected.issubset(found)
+    for item in records:
+        if (item.get("crop"), item.get("disease")) in expected:
+            assert item["review_status"] == "official_extension_reference_checked_full_text_review_pending"
+            assert item["treatment_authorization"] is False
