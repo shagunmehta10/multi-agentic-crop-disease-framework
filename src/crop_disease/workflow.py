@@ -59,7 +59,7 @@ def build_workflow():
     graph.add_node("feedback", _prepare_feedback)
     graph.add_node("report", reporting_agent)
     graph.add_edge(START, "vision")
-    graph.add_conditional_edges("vision", _after_vision, {"reasoning": "feedback", "report": "report"})
+    graph.add_conditional_edges("vision", _after_vision, {"reasoning": "reasoning", "report": "report"})
     graph.add_conditional_edges("reasoning", _after_reasoning, {"treatment": "treatment", "report": "report"})
     graph.add_conditional_edges("treatment", _after_treatment, {"monitoring": "monitoring", "report": "report"})
     graph.add_conditional_edges("monitoring", _after_monitoring, {"reasoning": "feedback", "report": "report"})
