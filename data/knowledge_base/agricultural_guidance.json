@@ -255,5 +255,83 @@
     "retrieved_on": "2026-12-08",
     "review_status": "official_platform_description_checked_individual_factsheets_not_yet_reviewed",
     "treatment_authorization": false
+  },
+  {
+    "id": "WSU-CHERRY-POWDERY-MILDEW-EXTENSION",
+    "title": "Cherry Powdery Mildew",
+    "crop": "Cherry (including sour)",
+    "disease": "Powdery mildew",
+    "scope": "crop_disease",
+    "content": "Washington State University Tree Fruit Extension identifies Podosphaera clandestina as the cause of powdery mildew of sweet and sour cherry. The page describes light circular powdery patches on young leaves, greater disease pressure under high humidity and warm conditions, and cultural measures including canopy pruning for airflow and management of root suckers. Irrigation timing is discussed in the context of arid western orchards and must not be transferred directly to other climates. This is an official extension reference; full-text source review and local applicability review are pending. No pesticide or treatment instruction is authorized.",
+    "tags": [
+      "cherry",
+      "sweet cherry",
+      "sour cherry",
+      "powdery mildew",
+      "Podosphaera clandestina",
+      "young leaves",
+      "canopy airflow",
+      "root suckers"
+    ],
+    "publisher": "Washington State University Tree Fruit Extension",
+    "url": "https://treefruit.wsu.edu/disease-management/cherry-powdery-mildew/",
+    "source_type": "university_extension_guidance",
+    "region": "Washington, United States",
+    "retrieved_on": "2026-12-08",
+    "review_status": "official_extension_reference_checked_full_text_review_pending",
+    "treatment_authorization": false,
+    "treatment_authorization_scope": "none",
+    "regional_transfer_note": "Washington State orchard guidance; do not transfer irrigation timing or chemical guidance to India without local horticulture review."
+  },
+  {
+    "id": "UMN-CORN-GRAY-LEAF-SPOT-EXTENSION",
+    "title": "Gray leaf spot on corn",
+    "crop": "Corn (maize)",
+    "disease": "Cercospora leaf spot Gray leaf spot",
+    "scope": "crop_disease",
+    "content": "University of Minnesota Extension identifies Cercospora zeae-maydis as the cause of gray leaf spot on corn. It describes rectangular gray-to-brown lesions with parallel edges and notes prolonged high humidity and warm conditions as favorable. Cultural management discussed includes resistant hybrids, crop rotation and tillage where appropriate. The page notes fungicide decisions depend on local economic and crop conditions; this record does not authorize chemical recommendations. Official extension reference checked; full-text source review and local applicability review are pending.",
+    "tags": [
+      "corn",
+      "maize",
+      "gray leaf spot",
+      "Cercospora zeae-maydis",
+      "gray leaf lesions",
+      "resistant hybrids",
+      "crop rotation"
+    ],
+    "publisher": "University of Minnesota Extension",
+    "url": "https://extension.umn.edu/agriculture/crop-production/corn/gray-leaf-spot-on-corn",
+    "source_type": "university_extension_guidance",
+    "region": "Minnesota, United States",
+    "retrieved_on": "2026-12-08",
+    "review_status": "official_extension_reference_checked_full_text_review_pending",
+    "treatment_authorization": false,
+    "treatment_authorization_scope": "none",
+    "regional_transfer_note": "Minnesota corn-production guidance; local Indian maize disease confirmation and extension advice are required."
+  },
+  {
+    "id": "UMN-GRAPE-BLACK-ROT-EXTENSION",
+    "title": "Grape leaf symptoms: Black Rot",
+    "crop": "Grape",
+    "disease": "Black rot",
+    "scope": "crop_disease",
+    "content": "University of Minnesota Extension's grape diagnostic guide identifies Guignardia bidwellii as the cause of grape black rot. It describes round tan leaf spots with dark edges and tiny black structures, lesions on young green vines and fruit symptoms including berries that shrivel into bluish-black mummies. This diagnostic reference supports symptom context but is not a full disease-management prescription. Official extension reference checked; full-text source review and local applicability review are pending. No treatment instruction is authorized.",
+    "tags": [
+      "grape",
+      "black rot",
+      "Guignardia bidwellii",
+      "leaf spots",
+      "black pycnidia",
+      "berry mummies"
+    ],
+    "publisher": "University of Minnesota Extension",
+    "url": "https://apps.extension.umn.edu/garden/diagnose/plant/fruit/grape/leavesspots.html",
+    "source_type": "university_extension_diagnostic_reference",
+    "region": "Minnesota, United States",
+    "retrieved_on": "2026-12-08",
+    "review_status": "official_extension_reference_checked_full_text_review_pending",
+    "treatment_authorization": false,
+    "treatment_authorization_scope": "none",
+    "regional_transfer_note": "Minnesota diagnostic reference; verify disease and management locally before field action."
   }
 ]
