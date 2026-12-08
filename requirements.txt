@@ -22,3 +22,7 @@ pytest-asyncio>=0.24,<2
 # Semantic RAG backend (local ONNX MiniLM embeddings; no hosted LLM required)
 langchain-chroma>=0.2,<2
 chromadb>=0.6,<2
+
+# Public dataset bootstrap utility
+huggingface_hub>=0.27,<1
+tqdm>=4.66,<5
