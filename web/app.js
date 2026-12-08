@@ -139,14 +139,28 @@ function renderAnalysis(data) {
   const resultCards = results.map((item) => {
     const diagnosis = item.diagnosis || {};
     const messages = Array.isArray(item.messages) ? item.messages.join(" ") : "";
+    const sources = Array.isArray(item.evidence_sources) ? item.evidence_sources : [];
+    const sourceRows = sources.filter((source) => source && source.matches_predicted_crop_and_disease)
+      .map((source) => '<li><a href="' + escapeHTML(source.url) +
+        '" target="_blank" rel="noopener noreferrer">' + escapeHTML(source.title) +
+        '</a> · ' + escapeHTML(source.publisher || "Publisher not specified") +
+        ' · ' + escapeHTML(source.region || "Region not specified") +
+        '<small>Review: ' + escapeHTML(statusLabel(source.review_status)) +
+        ' · Treatment authorized: ' + (source.treatment_authorized_by_record ? "Yes" : "No") +
+        '</small></li>').join("");
+    const evidenceDetails = sourceRows
+      ? '<details class="evidence-sources"><summary>View matching evidence source(s)</summary><ul>' + sourceRows + '</ul></details>'
+      : '<p class="note">No reviewed crop-and-disease source is currently available for this prediction.</p>';
+    const treatmentReason = item.treatment_reason
+      ? '<p class="note">Treatment safety check: ' + escapeHTML(item.treatment_reason) + '</p>' : "";
     return '<article class="record"><div><strong>' +
       escapeHTML([diagnosis.crop, diagnosis.disease].filter(Boolean).join(" · ") || "Unclassified image") +
       '</strong><small>Case ' + escapeHTML(item.case_id) + ' · ' + escapeHTML(item.dataset_image) +
       '</small><p>Evidence: ' + escapeHTML(statusLabel(item.evidence_status)) +
       ' · Treatment: ' + escapeHTML(statusLabel(item.treatment_status)) +
       ' · Monitoring: ' + escapeHTML(statusLabel(item.monitoring_status)) +
-      '</p><p>' + escapeHTML(messages) + '</p></div><span class="status">' +
-      escapeHTML(statusLabel(item.status)) + "</span></article>";
+      '</p><p>' + escapeHTML(messages) + '</p>' + evidenceDetails + treatmentReason +
+      '</div><span class="status">' + escapeHTML(statusLabel(item.status)) + "</span></article>";
   }).join("");
   const historyCards = history.map((item) =>
     '<article class="record"><div><strong>' +
