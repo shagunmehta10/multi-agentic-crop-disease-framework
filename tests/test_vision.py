@@ -84,4 +84,3 @@ def test_vision_agent_accepts_onnx_model_configuration(tmp_path, monkeypatch):
     result = vision_agent({"image_path": "leaf.jpg", "crop_name": "Tomato"})
     assert result["status"] == "diagnosis_generated"
     assert result["diagnosis"]["disease"] == "Early blight"
-}
