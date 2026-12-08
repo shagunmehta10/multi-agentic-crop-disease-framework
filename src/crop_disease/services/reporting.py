@@ -64,8 +64,12 @@ def build_case_report(state: dict[str, Any]) -> dict[str, Any]:
             "Research model prediction only; not a confirmed diagnosis."
         )
 
-    predicted_crop = diagnosis.get("crop") if isinstance(diagnosis, dict) else None
-    predicted_disease = diagnosis.get("disease") if isinstance(diagnosis, dict) else None
+    # Reasoning records the canonical crop/disease labels actually used for exact evidence retrieval.
+    # Prefer those labels over the display labels in the vision payload so citation matching
+    # uses the same normalized inputs as the evidence gate.
+    reasoning_summary = state.get("reasoning_summary") or {}
+    predicted_crop = reasoning_summary.get("crop") or (diagnosis.get("crop") if isinstance(diagnosis, dict) else None)
+    predicted_disease = reasoning_summary.get("disease") or (diagnosis.get("disease") if isinstance(diagnosis, dict) else None)
     source_records: list[dict[str, Any]] = []
     seen_ids: set[str] = set()
     for item in state.get("retrieved_evidence") or []:
