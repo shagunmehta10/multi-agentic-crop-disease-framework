@@ -40,7 +40,8 @@ def bootstrap_plantvillage_test_sample(
         "dataset": DATASET_ID,
         "config": "default",
         "split": "train",
-        "where": "split='test'",
+        # Dataset Viewer SQL predicates require double-quoted column names.
+        "where": '"split"=\'test\'',
         "offset": 0,
         "length": 100,
     }
