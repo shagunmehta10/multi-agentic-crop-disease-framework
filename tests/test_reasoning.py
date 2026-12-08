@@ -1,3 +1,5 @@
+import pytest
+
 from crop_disease.agents.reasoning import reasoning_agent
 
 
