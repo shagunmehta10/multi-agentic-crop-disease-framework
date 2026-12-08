@@ -25,6 +25,7 @@ def reasoning_agent(state: CropWorkflowState) -> CropWorkflowState:
     exact_match = [
         item for item in evidence
         if item.get("scope") == "crop_disease"
+        and item.get("dataset_source") != "PlantExpertVQA"
         and str(item.get("crop", "")).strip().casefold() == str(crop).strip().casefold()
         and str(item.get("disease", "")).strip().casefold() == str(disease).strip().casefold()
         and item.get("url") and item.get("publisher")
