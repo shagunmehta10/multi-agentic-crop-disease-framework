@@ -55,3 +55,15 @@ PlantVillage and PlantDoc are image datasets and do not provide dependable match
 Use its structured disease knowledge cards as the primary candidate for RAG context and use the QA pairs for retrieval evaluation, not as 765,186 independent field observations. The paper notes the corpus was assembled from 45 open-source datasets. Before training or retrieval, inspect the downloaded files, card schema, source attribution and per-image provenance, and keep its predefined split boundaries intact.
 
 This dataset is a stronger fit for contextual disease knowledge than a plain image-label dataset. It does not provide a universal, verified row-level soil/weather time series for all crops. Keep soil/weather context as separate, source-linked records until a defensible spatial and temporal join is available.
+
+## PlantExpertVQA knowledge-card ingestion
+
+The application initially ingests only the structured disease_kb/all_cards.jsonl file. It does not download the 150,841 images or 765,186 QA pairs.
+
+Run in PowerShell:
+
+    python scripts/download_plantexpertvqa_kb.py
+
+The downloader checks for 203 JSON cards, records SHA-256 and writes a manifest beside the downloaded file. It refuses to overwrite an existing file unless --force is passed. Imported cards are source-linked crop/disease context. Every card is marked non-authorizing for treatment until independently reviewed against current local agricultural guidance. The dataset's reported expert review is preserved as provenance, but is not blanket authorization for pesticide instructions.
+
+Chroma semantic retrieval can be enabled with CROP_DISEASE_RETRIEVAL_BACKEND=chroma after installing RAG dependencies. TF-IDF remains the lightweight default. Downloaded cards and Chroma index are runtime data and are not committed to Git.
