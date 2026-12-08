@@ -124,3 +124,44 @@ def test_apple_black_rot_does_not_unlock_unverified_chemical_recommendations():
     })
     assert result["treatment_plan"]["chemical_dosages_generated"] is False
     assert result["treatment_plan"]["requires_expert_review"] is True
+
+def test_reasoning_reports_reviewed_exact_match_even_when_treatment_is_not_authorized(monkeypatch):
+    source = {
+        "id": "HP-APPLE-SCAB",
+        "title": "Himachal Pradesh apple scab guidance",
+        "scope": "crop_disease",
+        "crop": "Apple",
+        "disease": "Apple scab",
+        "publisher": "Department of Horticulture, Government of Himachal Pradesh",
+        "url": "https://example.org/apple-scab.pdf",
+        "region": "India: Himachal Pradesh",
+        "review_status": "reviewed_full_text",
+        "treatment_authorization": False,
+        "treatment_authorization_scope": "none",
+    }
+    monkeypatch.setattr(
+        "crop_disease.agents.reasoning.retrieve_evidence",
+        lambda crop, disease, top_k=5: [source],
+    )
+    result = reasoning_agent({"diagnosis": {"crop": "Apple", "disease": "Apple scab"}})
+    assert result["status"] == "reasoning_complete"
+    assert result["evidence_status"] == "disease_specific_evidence_available"
+    assert result["reasoning_summary"]["reviewed_source_count"] == 1
+    assert result["reasoning_summary"]["treatment_authorized_source_count"] == 0
+    treatment = treatment_agent({
+        "diagnosis": {"crop": "Apple", "disease": "Apple scab"},
+        "evidence_status": result["evidence_status"],
+        "retrieved_evidence": result["retrieved_evidence"],
+    })
+    assert treatment["status"] == "treatment_blocked"
+    assert treatment["treatment_plan"]["draft"] is None
+
+
+def test_curated_apple_scab_source_is_loaded_and_not_authorized():
+    from crop_disease.services.retrieval import load_documents
+    docs = load_documents()
+    source = next(item for item in docs if item["id"] == "HP-HORT-APPLE-SCAB-2024")
+    assert source["crop"] == "Apple"
+    assert source["disease"] == "Apple scab"
+    assert source["review_status"] == "reviewed_full_text"
+    assert source["treatment_authorization"] is False
