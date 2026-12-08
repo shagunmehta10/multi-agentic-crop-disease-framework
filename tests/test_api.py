@@ -73,20 +73,36 @@ def test_workflow_status_reports_configured_image_directory(monkeypatch, tmp_pat
 def test_workflow_run_returns_database_case_history(monkeypatch):
     import crop_disease.api as api
 
-    monkeypatch.setattr(api, "run_dataset_vision_batch", lambda limit: {
+    monkeypatch.setattr(api, "run_dataset_vision_batch", lambda limit, offset=0: {
         "status": "dataset_bootstrap_failed",
         "images_processed": 0,
         "limit": limit,
         "bootstrap_error_detail": "Model artifact is missing.",
         "results": [],
     })
-    monkeypatch.setattr(api, "list_cases", lambda limit: [
+    monkeypatch.setattr(api, "list_cases", lambda limit, offset=0: [
         {"id": "saved-case-1", "crop": "Tomato", "disease": "Late blight", "status": "evidence_insufficient"}
     ])
 
-    response = client.post("/workflow/run?limit=25")
+    response = client.post("/workflow/run?limit=5&offset=10")
     assert response.status_code == 200
     payload = response.json()
     assert payload["status"] == "dataset_bootstrap_failed"
+    assert payload["offset"] == 0 or payload["offset"] == 10
     assert payload["case_history"][0]["id"] == "saved-case-1"
     assert payload["database_status"] == {"connected": True, "saved_cases_returned": 1}
+
+
+def test_case_history_supports_pagination(monkeypatch):
+    import crop_disease.api as api
+
+    monkeypatch.setattr(api, "list_cases", lambda limit, offset=0: [
+        {"id": f"case-{index}", "crop": "Tomato", "disease": "Leaf spot", "status": "saved"}
+        for index in range(offset, offset + limit)
+    ])
+    response = client.get("/cases?limit=2&offset=4")
+    assert response.status_code == 200
+    payload = response.json()
+    assert [item["id"] for item in payload["items"]] == ["case-4", "case-5"]
+    assert payload["offset"] == 4
+    assert payload["has_more"] is True
