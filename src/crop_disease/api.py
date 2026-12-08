@@ -1,4 +1,4 @@
-""""FastAPI endpoints for automated dataset-driven multi-agent crop intelligence."""
+"""FastAPI endpoints for automated dataset-driven multi-agent crop intelligence."""
 import json
 from pathlib import Path
 
