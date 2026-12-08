@@ -277,7 +277,7 @@ def list_cases(limit: int = 50, offset: int = 0) -> list[dict[str, Any]]:
         rows = connection.execute(
             f"""SELECT id, created_at, crop, disease, location, status
                 FROM diagnosis_cases ORDER BY created_at DESC LIMIT {placeholder} OFFSET {placeholder}""",
-            (max(1, min(limit, 100)), max(0, offset)),
+            (max(1, min(limit, 101)), max(0, offset)),
         ).fetchall()
     result = [dict(row) for row in rows]
     for row in result:
