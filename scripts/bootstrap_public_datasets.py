@@ -55,7 +55,7 @@ def download_knowledge_cards(output: Path) -> dict:
                     repo_id=KB_REPO, filename=name, repo_type=KB_REPO_TYPE
                 ))
                 card = json.loads(source.read_text(encoding="utf-8"))
-                destination.write(json.dumps(card, ensure_ascii=False) + "\\n")
+                destination.write(json.dumps(card, ensure_ascii=False) + "\n")
 
     count = 0
     with output.open("r", encoding="utf-8") as handle:
