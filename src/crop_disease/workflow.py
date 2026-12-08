@@ -27,12 +27,15 @@ def _after_vision(state: CropWorkflowState) -> str:
 
 
 def _after_reasoning(state: CropWorkflowState) -> str:
-    return "treatment" if state.get("evidence_status") == "disease_specific_evidence_available" else "report"
+    # Always invoke the Treatment Agent after a usable prediction. It owns the
+    # independent authorization gate and must explicitly record blocked cases.
+    return "treatment"
 
 
 def _after_treatment(state: CropWorkflowState) -> str:
-    plan = state.get("treatment_plan") or {}
-    return "monitoring" if plan.get("status") == "treatment_requires_review" else "report"
+    # Monitoring is independent of treatment authorization: record the need
+    # for a dated follow-up even when treatment is blocked.
+    return "monitoring"
 
 
 def _after_monitoring(state: CropWorkflowState) -> str:
