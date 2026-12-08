@@ -1,32 +1,53 @@
 const API_BASE="https://agromultiagent.onrender.com";
-const $=s=>document.querySelector(s);const views=["home","diagnose","history"];
-function navigate(v){views.forEach(x=>$("#"+x).classList.toggle("hidden",x!==v));document.querySelectorAll(".nav").forEach(b=>b.classList.toggle("active",b.dataset.view===v));$("#heading").textContent=({home:"A clearer view of crop health.",diagnose:"New crop diagnosis",history:"Case history"})[v];if(v==="history")loadCases();}
-document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.view)));document.querySelectorAll("[data-open]").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.open)));
+const $=s=>document.querySelector(s);
+const views=["overview","datasets","analysis"];
+function navigate(view){
+  views.forEach(v=>$("#"+v).classList.toggle("hidden",v!==view));
+  document.querySelectorAll(".nav").forEach(b=>b.classList.toggle("active",b.dataset.view===view));
+  $("#heading").textContent=({overview:"A clearer view of crop health.",datasets:"Dataset catalogue",analysis:"Run dataset analysis"})[view];
+  if(view==="datasets")loadRegistry();
+}
+document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.view)));
+document.querySelectorAll("[data-open]").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.open)));
 const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-async function request(path,opts){const r=await fetch(API_BASE+path,opts);const d=await r.json().catch(()=>({detail:"Unexpected server response"}));if(!r.ok)throw Error(d.detail||"Request failed");return d;}
-function record(c){return '<article class="record"><div><strong>'+esc(c.crop||"Crop not specified")+(c.disease?" · "+esc(c.disease):"")+'</strong><small>'+esc(new Date(c.created_at).toLocaleString())+' · Case '+esc(c.id.slice(0,8))+'</small></div><span class="status">'+esc(c.status)+'</span></article>';}
-async function loadCases(){try{const d=await request("/cases?limit=50");const a=d.items||[];$("#case-count").textContent=a.length;$("#recent").innerHTML=a.length?a.slice(0,4).map(record).join(""):'<div class="empty">No saved cases yet. Start a diagnosis to create your first record.</div>';$("#all-records").innerHTML=a.length?a.map(record).join(""):'<div class="empty">No diagnosis history yet.</div>';}catch(e){$("#recent").innerHTML=$("#all-records").innerHTML='<div class="error">'+esc(e.message)+'</div>';}}
-$("#refresh").addEventListener("click",loadCases);
-request("/health").then(d=>$("#api-status").textContent="API: "+d.status).catch(()=>$("#api-status").textContent="API unavailable");loadCases();
-$("#image").addEventListener("change",e=>{const f=e.target.files[0];if(!f)return;const p=$("#preview");p.src=URL.createObjectURL(f);p.classList.remove("hidden");});
-function localCapture(){const now=new Date();const offset=-now.getTimezoneOffset();const sign=offset>=0?"+":"-";const pad=n=>String(Math.abs(n)).padStart(2,"0");const tz=sign+pad(Math.floor(Math.abs(offset)/60))+":"+pad(Math.abs(offset)%60);return {observed_at:new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().replace("Z",tz),observation_date:now.getFullYear()+"-"+pad(now.getMonth()+1)+"-"+pad(now.getDate()),timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||"unknown"};}
-function getPosition(){return new Promise(resolve=>{if(!("geolocation" in navigator)){resolve(null);return;}navigator.geolocation.getCurrentPosition(pos=>resolve({latitude:pos.coords.latitude,longitude:pos.coords.longitude,altitude:pos.coords.altitude,accuracy:pos.coords.accuracy,altitude_accuracy:pos.coords.altitudeAccuracy}),()=>resolve(null),{enableHighAccuracy:true,timeout:9000,maximumAge:300000});});}
-$("#form").addEventListener("submit",async e=>{e.preventDefault();const b=$("#submit");const file=$("#image").files[0];if(!file)return;b.disabled=true;b.textContent="Capturing location…";$("#result").classList.add("hidden");const fd=new FormData();fd.append("image",file);fd.append("retain_images",String($("#retain-images").checked));const capture=localCapture();fd.append("observation_date",capture.observation_date);fd.append("observed_at",capture.observed_at);fd.append("timezone",capture.timezone);$("#capture-status").textContent="Captured "+new Date().toLocaleString()+" ("+capture.timezone+").";let position=null;try{position=await getPosition();}catch(_){position=null;}if(position){fd.append("latitude",String(position.latitude));fd.append("longitude",String(position.longitude));if(position.altitude!==null)fd.append("altitude",String(position.altitude));fd.append("location_accuracy_m",String(position.accuracy));$("#location-status").textContent="GPS captured · "+position.latitude.toFixed(5)+", "+position.longitude.toFixed(5)+(position.altitude!==null?" · altitude "+Math.round(position.altitude)+" m":" · altitude unavailable");}else{$("#location-status").textContent="GPS unavailable or permission declined. Diagnosis will continue without location-based weather context.";}b.textContent="Analysing image…";try{const r=await request("/diagnose",{method:"POST",body:fd});showResult(r);loadCases();}catch(err){$("#result").innerHTML='<div class="error">'+esc(err.message)+'</div>';$("#result").classList.remove("hidden");}finally{b.disabled=false;b.textContent="Analyse image";}});
-let activeCaseId=null;
-function showResult(r){activeCaseId=r.case_id||null;$("#follow-up-panel").classList.toggle("hidden",!r.image_retention_enabled);const p=r.case_report||{},d=p.diagnosis||r.diagnosis||{},ev=p.evidence||{},t=p.treatment||{},m=p.messages||r.messages||[],plan=p.monitoring_plan||{};const checks=(plan.checkpoints||[]).map(x=>'<li><b>'+esc(x.label)+' · '+esc(x.date)+'</b><span>'+esc(x.action)+'</span></li>').join("");const location=p.observation?.latitude!=null?Number(p.observation.latitude).toFixed(5)+", "+Number(p.observation.longitude).toFixed(5):"Not available";$("#result").innerHTML='<small class="eyebrow">SAVED CASE '+esc((r.case_id||"").slice(0,8))+'</small><h3>'+(d.crop?esc(d.crop)+" · "+esc(d.disease):"No model prediction available")+'</h3><div class="result-grid"><div class="result-card"><small>Workflow status</small><b>'+esc(r.status||p.status)+'</b></div><div class="result-card"><small>Model score</small><b>'+(d.confidence!=null?(Number(d.confidence)*100).toFixed(1)+"%":"Unavailable")+'</b></div><div class="result-card"><small>Evidence</small><b>'+esc(ev.status||"Not evaluated")+'</b></div><div class="result-card"><small>Treatment review</small><b>'+esc(t.status||"Not reached")+'</b></div><div class="result-card"><small>Observation time</small><b>'+esc(p.observation?.observed_at||"Captured at submission")+'</b></div><div class="result-card"><small>GPS coordinates</small><b>'+esc(location)+'</b></div></div><h3>7-day monitoring loop</h3><p class="note">'+esc(plan.description||"A follow-up image is required to assess change. This schedule is a monitoring plan, not an automated prediction of disease progression.")+'</p><ol class="checkpoints">'+checks+'</ol><h3>Workflow notes</h3><ul>'+m.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul><p class="note">Research model output only. Scores are uncalibrated. Consult a local agricultural expert before treatment. Monitoring comparisons require a new image captured under similar lighting and framing.</p>';$("#result").classList.remove("hidden");$("#result").scrollIntoView({behavior:"smooth",block:"start"});}
-
-$("#follow-up-form").addEventListener("submit",async e=>{
- e.preventDefault();
- if(!activeCaseId)return;
- const file=$("#follow-up-image").files[0];if(!file)return;
- const button=$("#follow-up-submit");button.disabled=true;button.textContent="Capturing details…";
- const fd=new FormData();fd.append("image",file);fd.append("retain_images","true");
- const capture=localCapture();fd.append("observed_at",capture.observed_at);fd.append("timezone",capture.timezone);
- let position=null;try{position=await getPosition();}catch(_){}
- if(position){fd.append("latitude",String(position.latitude));fd.append("longitude",String(position.longitude));}
+async function request(path,opts){
+ const response=await fetch(API_BASE+path,opts);
+ const data=await response.json().catch(()=>({detail:"Unexpected server response"}));
+ if(!response.ok)throw Error(data.detail||"Request failed");
+ return data;
+}
+function statusLabel(s){return String(s||"").replaceAll("_"," ");}
+function datasetCard(d){
+ const coverage=d.coverage||{};
+ const fields=(d.modalities||[]).map(x=>'<span class="tag">'+esc(x.replaceAll("_"," "))+'</span>').join("");
+ const state='<span class="status">'+esc(statusLabel(d.status))+'</span>';
+ return '<article class="record dataset-record"><div><strong>'+esc(d.name)+'</strong><small>'+esc(d.publisher||"Publisher not confirmed")+'</small><p>'+esc((d.role||[]).join(" · "))+'</p><div class="tags">'+fields+'</div><small>Coverage: '+esc(coverage.reported_crops??coverage.crop??"Not verified")+' crops · '+esc(coverage.reported_classes??"—")+' classes · '+esc(coverage.reported_images??coverage.catalogue_reported_records??"—")+' images/records</small><br><a href="'+esc(d.url)+'" target="_blank" rel="noopener noreferrer">Open source</a></div>'+state+'</article>';
+}
+async function loadRegistry(){
+ const box=$("#dataset-list");box.textContent="Loading dataset registry…";
+ try{const r=await request("/datasets/registry");box.innerHTML=(r.datasets||[]).map(datasetCard).join("")||'<div class="empty">No registered sources.</div>';}
+ catch(e){box.innerHTML='<div class="error">'+esc(e.message)+'</div>';}
+}
+async function loadOverview(){
  try{
-  const result=await request("/cases/"+encodeURIComponent(activeCaseId)+"/follow-up",{method:"POST",body:fd});
-  $("#follow-up-result").innerHTML='<p class="note">Follow-up photo saved · '+esc(result.observation.observed_at)+' · '+esc(result.comparison.status)+'. '+esc(result.interpretation)+'</p>';
- }catch(err){$("#follow-up-result").innerHTML='<div class="error">'+esc(err.message)+'</div>';}
- finally{button.disabled=false;button.textContent="Save follow-up photo";}
+  const [catalog,analysis]=await Promise.all([request("/datasets"),request("/datasets/analyse",{method:"POST"})]);
+  $("#file-count").textContent=catalog.total_files??0;
+  $("#usable-count").textContent=analysis.usable_datasets??0;
+ }catch(e){$("#api-status").textContent="API unavailable";}
+}
+function renderAnalysis(d){
+ const crops=(d.top_crops||[]).map(([n,c])=>'<li>'+esc(n)+' <b>'+esc(c)+'</b></li>').join("");
+ const diseases=(d.top_diseases||[]).map(([n,c])=>'<li>'+esc(n)+' <b>'+esc(c)+'</b></li>').join("");
+ const cards=(d.datasets||[]).map(x=>'<article class="record"><div><strong>'+esc(x.dataset)+'</strong><small>'+esc(x.records_with_crop_and_disease)+' records · '+esc(Object.keys(x.crops||{}).length)+' crops · '+esc(Object.keys(x.diseases||{}).length)+' disease labels</small><p>Environmental fields found: '+esc((x.environment_fields||[]).join(", ")||"None detected")+'</p></div><span class="status">Inspected</span></article>').join("");
+ const limits=(d.limitations||[]).map(x=>'<li>'+esc(x)+'</li>').join("");
+ $("#analysis-result").innerHTML='<h3>Analysis summary</h3><div class="stats"><article><small>Records with crop + disease</small><strong>'+esc(d.records_with_crop_and_disease)+'</strong></article><article><small>Crop names</small><strong>'+esc(d.crop_count)+'</strong></article><article><small>Disease labels</small><strong>'+esc(d.disease_label_count)+'</strong></article></div><div class="result-grid"><div><h3>Most common crops</h3><ol>'+crops+'</ol></div><div><h3>Most common disease labels</h3><ol>'+diseases+'</ol></div></div><h3>Dataset files</h3>'+cards+'<h3>Limitations</h3><ul>'+limits+'</ul><p class="note">This is a descriptive summary of files present on the backend. It is not a validated disease forecast or a treatment recommendation.</p>';
+ $("#analysis-result").classList.remove("hidden");
+}
+$("#run-analysis").addEventListener("click",async()=>{
+ const b=$("#run-analysis");b.disabled=true;b.textContent="Scanning datasets…";$("#analysis-result").classList.add("hidden");
+ try{const d=await request("/workflow/run",{method:"POST"});renderAnalysis(d);loadOverview();}
+ catch(e){$("#analysis-result").innerHTML='<div class="error">'+esc(e.message)+'</div>';$("#analysis-result").classList.remove("hidden");}
+ finally{b.disabled=false;b.textContent="Scan and analyse datasets";}
 });
+$("#refresh-datasets").addEventListener("click",loadRegistry);
+request("/health").then(d=>{$("#api-status").textContent="API: "+d.status;loadOverview();}).catch(()=>$("#api-status").textContent="API unavailable");
