@@ -46,3 +46,12 @@ PlantVillage and PlantDoc are image datasets and do not provide dependable match
 - [ICAR digital agricultural resources](https://icar.org.in/en/technologies-and-knowledge-resources): institutional crop knowledge portals and expert systems.
 - [FAO IPM guidance (2025)](https://www.fao.org/science-technology-and-innovation/resources/publications/guidance-on-integrated-pest-management-for-the-world-s-major-crop-pests-and-diseases/en): global IPM context, not a substitute for crop-, disease- and region-specific instructions.
 
+
+
+## High-priority multimodal context dataset: PlantExpertVQA
+
+[PlantExpertVQA](https://huggingface.co/datasets/SyedNazmusSakib/PlantExpertVQA), DOI [10.57967/hf/9145](https://doi.org/10.57967/hf/9145), is a strong candidate for the synopsis' context-aware reasoning and evidence retrieval. Its paper and dataset card report 150,841 images, 765,186 image-grounded QA pairs, 38 crop species, 89 disease conditions and 203 structured disease knowledge cards. The cards include pathogen taxonomy, transmission, environmental risk factors, organ-specific symptoms, lookalike conditions, severity rubrics and management strategies. The dataset card reports CC BY 4.0 and image-level train/validation/test separation. Its authors report two-phase domain-expert review of QA records.
+
+Use its structured disease knowledge cards as the primary candidate for RAG context and use the QA pairs for retrieval evaluation, not as 765,186 independent field observations. The paper notes the corpus was assembled from 45 open-source datasets. Before training or retrieval, inspect the downloaded files, card schema, source attribution and per-image provenance, and keep its predefined split boundaries intact.
+
+This dataset is a stronger fit for contextual disease knowledge than a plain image-label dataset. It does not provide a universal, verified row-level soil/weather time series for all crops. Keep soil/weather context as separate, source-linked records until a defensible spatial and temporal join is available.
