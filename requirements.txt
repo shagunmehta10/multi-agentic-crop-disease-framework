@@ -24,4 +24,5 @@ psutil>=6,<8
 
 # Public dataset bootstrap utility
 huggingface_hub>=0.27,<1
+pyarrow>=17,<25
 tqdm>=4.66,<5
