@@ -58,6 +58,7 @@ def test_bootstrap_reads_only_matching_test_rows_from_hub_parquet(tmp_path, monk
         "Apple___Apple_scab", "Strawberry___Leaf_scorch", "Tomato___Late_blight"
     ]
     assert result["class_count"] == 3
+    assert result["crop_count"] == 3
     assert result["source_split"] == "test metadata field; only held-out rows are selected"
     assert (tmp_path / "images/Apple___Apple_scab/pv_test_000000.jpg").is_file()
     assert (tmp_path / "images/Strawberry___Leaf_scorch/pv_test_000001.jpg").is_file()
@@ -99,3 +100,25 @@ def test_dataset_discovery_round_robins_class_folders(tmp_path):
         "Apple___Apple_scab",
         "Strawberry___Leaf_scorch",
     ]
+
+
+
+def test_dataset_discovery_prioritizes_distinct_crop_families(tmp_path):
+    from crop_disease.workflow import discover_dataset_images
+
+    labels = [
+        "Apple___Apple_scab",
+        "Apple___Black_rot",
+        "Apple___Cedar_apple_rust",
+        "Blueberry___healthy",
+        "Corn___Common_rust",
+    ]
+    for label in labels:
+        folder = tmp_path / label
+        folder.mkdir()
+        (folder / "image.jpg").write_bytes(b"image")
+
+    selected = discover_dataset_images(tmp_path, limit=3)
+    crops = [path.parent.name.split("___", 1)[0] for path in selected]
+
+    assert crops == ["Apple", "Blueberry", "Corn"]
