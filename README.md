@@ -59,6 +59,41 @@ The scanner inspects files and reports fields it can identify. It does not autom
 
 Set `CROP_DISEASE_DATASET_DIR` if the dataset directory is outside the default `data/datasets` path.
 
+### Bootstrap the public research assets
+
+Install the project requirements, then run from the repository root:
+
+```powershell
+python scripts/bootstrap_public_datasets.py --cards-only
+```
+
+This downloads the PlantExpertVQA Disease Knowledge Base into
+`data/knowledge_base/plantexpertvqa_all_cards.jsonl`, the exact path read by
+the evidence retrieval service. The downloader verifies that every non-empty
+line is valid JSON and prints the card count and SHA-256 checksum. PlantExpertVQA
+cards are retained as research context only; they do **not** authorize treatment.
+
+To also install a small, labelled image sample for the Vision Agent:
+
+```powershell
+python scripts/bootstrap_public_datasets.py --include-plantvillage-images --image-limit 24
+```
+
+This uses the existing PlantVillage exporter, preserves its official test split,
+and copies at most 24 test images into `data/image_datasets/`. The upstream
+archive is large and this step can take time and disk space. Do not use
+PlantExpertVQA images with the PlantVillage classifier: the label spaces differ.
+
+**Important deployment limitation:** dataset files are intentionally excluded
+from Git. Render's current free service has no persistent disk, so files placed
+in a local checkout do not automatically appear in the deployed service. The
+four-agent image run also requires the matching ONNX/Keras model and
+`class_names.json`; the repository currently does not contain those weights.
+The bootstrap command prepares verifiable local assets but does not claim that
+production inference is enabled. Deploying data-backed inference requires a
+durable external artifact location or persistent storage and the matching model
+artifacts configured on Render.
+
 ## API
 
 - `GET /health` — service health
