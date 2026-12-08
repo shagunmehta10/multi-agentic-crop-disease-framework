@@ -79,7 +79,7 @@ def build_workflow():
 workflow = build_workflow()
 
 
-def discover_dataset_images(root: str | Path | None = None, limit: int = MAX_DATASET_IMAGES_PER_RUN) -> list[Path]:
+def discover_dataset_images(root: str | Path | None = None, limit: int = 100000) -> list[Path]:
     """Discover images already present in a dataset folder; never accept uploads."""
     directory = Path(root) if root else DEFAULT_IMAGE_DATASET_DIR
     if limit < 1:
@@ -121,7 +121,7 @@ def discover_dataset_images(root: str | Path | None = None, limit: int = MAX_DAT
     return selected
 
 
-def run_dataset_vision_batch(root: str | Path | None = None, limit: int = MAX_DATASET_IMAGES_PER_RUN) -> dict[str, Any]:
+def run_dataset_vision_batch(root: str | Path | None = None, limit: int = MAX_DATASET_IMAGES_PER_RUN, offset: int = 0) -> dict[str, Any]:
     """Run all four agents on existing dataset images and persist traceable case reports.
 
     If the approved image folder is empty, provision a small labelled PlantVillage
@@ -129,6 +129,8 @@ def run_dataset_vision_batch(root: str | Path | None = None, limit: int = MAX_DA
     names must match; no arbitrary or unlabelled image is introduced.
     """
     requested_limit = limit
+    if offset < 0:
+        raise ValueError("offset must be zero or greater")
     limit = min(limit, MAX_DATASET_IMAGES_PER_RUN)
     memory_before = memory_status()
     # Refresh only files owned by our prior PlantVillage bootstrap when its
@@ -147,7 +149,9 @@ def run_dataset_vision_batch(root: str | Path | None = None, limit: int = MAX_DA
                 for generated_image in DEFAULT_IMAGE_DATASET_DIR.rglob("pv_test_*.jpg"):
                     generated_image.unlink(missing_ok=True)
                 manifest_path.unlink(missing_ok=True)
-    images = discover_dataset_images(root, limit)
+    all_images = discover_dataset_images(root)
+    total_images_available = len(all_images)
+    images = all_images[offset:offset + limit]
     bootstrap_result = None
     bootstrap_stage = "model_artifacts"
     if not images and root is None:
@@ -161,7 +165,9 @@ def run_dataset_vision_batch(root: str | Path | None = None, limit: int = MAX_DA
             bootstrap_result = bootstrap_plantvillage_test_sample(
                 DEFAULT_IMAGE_DATASET_DIR, class_names, limit=min(limit, 25)
             )
-            images = discover_dataset_images(None, limit)
+            all_images = discover_dataset_images(None)
+            total_images_available = len(all_images)
+            images = all_images[offset:offset + limit]
         except Exception as exc:
             # Return actionable diagnostics without exposing configured URLs,
             # query strings, credentials, or signed image-download links.
@@ -181,6 +187,8 @@ def run_dataset_vision_batch(root: str | Path | None = None, limit: int = MAX_DA
                 "dataset_directory": str(DEFAULT_IMAGE_DATASET_DIR),
                 "images_processed": 0,
                 "limit": limit,
+                "offset": offset,
+                "total_images_available": total_images_available,
                 "bootstrap_stage": bootstrap_stage,
                 "bootstrap_error": type(exc).__name__,
                 "bootstrap_error_detail": detail,
@@ -240,6 +248,9 @@ def run_dataset_vision_batch(root: str | Path | None = None, limit: int = MAX_DA
         "dataset_class_coverage": class_coverage,
         "limit": limit,
         "requested_limit": requested_limit,
+        "offset": offset,
+        "total_images_available": total_images_available,
+        "has_more": offset + len(outcomes) < total_images_available,
         "memory_guard_triggered": memory_guard_triggered,
         "memory_before": memory_before,
         "memory_after": memory_status(),
