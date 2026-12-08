@@ -1,10 +1,7 @@
-import pytest
-
 from crop_disease.agents.reasoning import reasoning_agent
 
 
-@pytest.mark.asyncio
-async def test_reasoning_keeps_matching_plantexpert_cards_as_context(monkeypatch):
+def test_reasoning_keeps_matching_plantexpert_cards_as_context(monkeypatch):
     card = {
         "id": "PLANTEXPERT-test",
         "title": "Tomato — Early blight",
@@ -22,7 +19,7 @@ async def test_reasoning_keeps_matching_plantexpert_cards_as_context(monkeypatch
         lambda *_args: [card],
     )
 
-    result = await reasoning_agent({
+    result = reasoning_agent({
         "diagnosis": {"crop": "Tomato", "disease": "Early blight"},
     })
 
