@@ -1,7 +1,7 @@
 """Bootstrap approved research data without committing large datasets to Git.
 
 Downloads PlantExpertVQA's 203-card disease knowledge base (CC BY 4.0)
-into the path already consumed by retrieval.py. Optionally runs the existing
+into a separate context-only path, never the evidence corpus. Optionally runs the existing
 PlantVillage exporter and copies a bounded, labelled test sample into the
 four-agent image dataset folder. PlantExpertVQA images are deliberately not
 fed to the PlantVillage classifier because their label space differs.
