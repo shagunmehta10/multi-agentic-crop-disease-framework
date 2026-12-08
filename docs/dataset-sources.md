@@ -1,23 +1,38 @@
-# Dataset and external-data register
+# Dataset sources and acceptance register
 
-| Source | Planned role | Important limitation |
-|---|---|---|
-| PlantVillage | Training data; 14 crop species and 38 crop-health classes | Controlled backgrounds can create a domain gap with field photos |
-| PlantDoc | External evaluation on natural-background images | Class labels and taxonomy need mapping to PlantVillage |
-| ETH Zurich wheat progression dataset | Follow-up sequence experiment | Wheat-specific; do not generalize sequence coverage to all crops |
-| NASA POWER daily API | Weather context | Requires a location and date; image datasets do not automatically provide these |
+The live machine-readable register is [registry.json](../data/datasets/registry.json). It records intended use separately from actual readiness. A listed source is not automatically downloaded, verified or approved for model training.
 
-## Data handling checklist
+## Core sources
 
-- Record dataset version, download date, original licence, and citation.
-- Preserve original labels and create an explicit mapping file when taxonomies differ.
-- Split training and validation data to avoid leakage; keep external evaluation separate.
-- Do not commit raw images or API credentials.
-- Do not claim weather-image correlation without trustworthy location/date metadata.
+| Source | Role | Coverage / limitation | Status |
+|---|---|---|---|
+| PlantVillage | Existing image benchmark and model baseline | 14 crop species, 38 classes; controlled backgrounds | Previously used |
+| PlantDoc | External image validation | Multi-crop, natural-background images; taxonomy mapping required | Download and mapping pending |
+| ETH Zurich wheat sequences | Disease progression and monitoring research | Wheat only; sequence and metadata inspection required | Download and audit pending |
+| Zenodo soil-weather-disease candidate | Structured disease + soil + weather analysis | Catalogue reports 250,000 records; underlying data not verified | Candidate only |
 
-## Source links
+## Government and institutional sources
 
-- PlantVillage: https://huggingface.co/datasets/mohanty/PlantVillage
-- PlantDoc: https://github.com/pratikkayal/PlantDoc-Dataset
-- Wheat progression: https://doi.org/10.3929/ethz-b-000739194
-- NASA POWER API: https://power.larc.nasa.gov/docs/services/api/temporal/daily/
+- [India Open Government Data](https://data.gov.in/) — choose individual crop, pest/disease or agricultural datasets after checking metadata and update dates.
+- [ICAR](https://icar.gov.in/) — use relevant research and extension guidance as evidence sources; verify publication-level reuse terms.
+- [Soil Health Card](https://soilhealth.dac.gov.in/) — potential soil context; access and reuse permission must be confirmed.
+- [India Meteorological Department](https://mausam.imd.gov.in/) — select official observation products and check location/time resolution and reuse terms.
+
+These are portals or knowledge publishers, not one unified row-level training dataset.
+
+## Acceptance checklist
+
+1. Confirm original publisher, author, DOI/URL and version.
+2. Read the dataset card, paper and licence.
+3. Download the actual files and record checksums.
+4. Inspect schema, label dictionary, units, dates and geographic coverage.
+5. Check class balance, missing values, duplicates and suspicious synthetic patterns.
+6. Verify disease labels and ground-truth collection process.
+7. Keep original labels and create reviewed mappings when taxonomies differ.
+8. Split by farm/plot/location/time to prevent leakage.
+9. Do not join weather or soil records without defensible spatial and temporal keys.
+10. Record download date, processing version and limitations.
+
+## Data boundaries
+
+PlantVillage and PlantDoc are image datasets and do not provide dependable matching soil/weather observations for every image. The ETH wheat dataset is valuable for longitudinal wheat research but cannot establish progression for all crops. The Zenodo candidate is the first source to inspect for tabular soil-weather-disease modelling; no performance claim should be made before validation.
