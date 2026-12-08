@@ -21,7 +21,7 @@ def reasoning_agent(state: CropWorkflowState) -> CropWorkflowState:
             "messages": ["Crop and disease labels are required before evidence retrieval."],
         }
 
-    evidence = retrieve_evidence(crop, disease, top_k=10)
+    evidence = retrieve_evidence(crop, disease)
     exact_match = [
         item for item in evidence
         if item.get("scope") == "crop_disease"
