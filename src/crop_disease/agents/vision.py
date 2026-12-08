@@ -49,7 +49,9 @@ def _onnx_model_path() -> Path:
 
 
 def _download_model_artifacts() -> None:
-    """Download the public, versioned model artifacts once per Render instance."""
+    """Download versioned model artifacts with bounded-memory streaming and retries."""
+    import time
+
     base_url = os.getenv("CROP_DISEASE_MODEL_BASE_URL", "").strip().rstrip("/")
     if not base_url:
         return
@@ -67,14 +69,48 @@ def _download_model_artifacts() -> None:
         for url, target, max_bytes in artifacts:
             if target.is_file() and target.stat().st_size > 0:
                 continue
-            response = client.get(url)
-            response.raise_for_status()
-            if not response.content or len(response.content) > max_bytes:
-                raise ValueError(f"Downloaded model artifact has an invalid size: {target.name}")
-            with NamedTemporaryFile(dir=target.parent, prefix=f".{target.name}.", delete=False) as temp:
-                temp.write(response.content)
-                temporary = Path(temp.name)
-            temporary.replace(target)
+            last_error = None
+            for attempt in range(3):
+                temporary = None
+                try:
+                    with client.stream("GET", url) as response:
+                        response.raise_for_status()
+                        content_length = response.headers.get("content-length")
+                        if content_length and int(content_length) > max_bytes:
+                            raise ValueError(f"Model artifact exceeds the allowed size: {target.name}")
+                        total = 0
+                        with NamedTemporaryFile(
+                            dir=target.parent, prefix=f".{target.name}.",
+                            delete=False,
+                        ) as temp:
+                            temporary = Path(temp.name)
+                            for chunk in response.iter_bytes(chunk_size=1024 * 1024):
+                                total += len(chunk)
+                                if total > max_bytes:
+                                    raise ValueError(
+                                        f"Model artifact exceeds the allowed size: {target.name}"
+                                    )
+                                temp.write(chunk)
+                    if total == 0:
+                        raise ValueError(f"Downloaded model artifact is empty: {target.name}")
+                    temporary.replace(target)
+                    temporary = None
+                    break
+                except httpx.HTTPStatusError as exc:
+                    last_error = exc
+                    if exc.response.status_code not in {429, 500, 502, 503, 504}:
+                        raise
+                except (httpx.TransportError, TimeoutError) as exc:
+                    last_error = exc
+                finally:
+                    if temporary is not None:
+                        temporary.unlink(missing_ok=True)
+                if attempt < 2:
+                    time.sleep(1.5 * (attempt + 1))
+            else:
+                if last_error is not None:
+                    raise last_error
+                raise RuntimeError(f"Unable to download model artifact: {target.name}")
 
 
 def _split_class_name(label: str) -> tuple[str, str]:
