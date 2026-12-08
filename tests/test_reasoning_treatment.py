@@ -1,11 +1,8 @@
-import pytest
-
 from crop_disease.agents.reasoning import reasoning_agent
 from crop_disease.agents.treatment import treatment_agent
 
 
-@pytest.mark.asyncio
-async def test_reasoning_does_not_treat_general_ipm_as_disease_specific(monkeypatch):
+def test_reasoning_does_not_treat_general_ipm_as_disease_specific(monkeypatch):
     monkeypatch.setattr(
         "crop_disease.agents.reasoning.retrieve_evidence",
         lambda crop, disease: [{
@@ -13,7 +10,7 @@ async def test_reasoning_does_not_treat_general_ipm_as_disease_specific(monkeypa
             "url": "https://example.org/ipm",
         }],
     )
-    result = await reasoning_agent({"diagnosis": {"crop": "Tomato", "disease": "Early blight"}})
+    result = reasoning_agent({"diagnosis": {"crop": "Tomato", "disease": "Early blight"}})
     assert result["status"] == "evidence_insufficient"
     assert result["evidence_status"] == "disease_specific_evidence_missing"
 
@@ -73,8 +70,7 @@ def test_specific_reviewed_sources_still_require_expert_review():
     assert result["treatment_plan"]["chemical_dosages_generated"] is False
 
 
-@pytest.mark.asyncio
-async def test_apple_black_rot_retrieves_reviewed_evidence_and_scoped_guidance(monkeypatch):
+def test_apple_black_rot_retrieves_reviewed_evidence_and_scoped_guidance(monkeypatch):
     reviewed = [{
         "id": "NIPHM-APPLE-BLACK-ROT-2014",
         "title": "AESA Based IPM Package for Apple",
@@ -94,7 +90,7 @@ async def test_apple_black_rot_retrieves_reviewed_evidence_and_scoped_guidance(m
         "crop_disease.agents.reasoning.retrieve_evidence",
         lambda crop, disease: reviewed,
     )
-    state = await reasoning_agent({
+    state = reasoning_agent({
         "diagnosis": {"crop": "Apple", "disease": "Black rot"}
     })
     assert state["evidence_status"] == "disease_specific_evidence_available"
