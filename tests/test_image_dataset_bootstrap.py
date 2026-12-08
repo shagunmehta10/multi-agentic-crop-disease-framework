@@ -31,6 +31,8 @@ def test_bootstrap_reads_only_matching_test_rows_from_hub_parquet(tmp_path, monk
          "class_label": "Apple___Apple_scab", "split": "test"},
         {"image": {"bytes": image_bytes, "path": "other.jpg"},
          "class_label": "Tomato___Late_blight", "split": "test"},
+        {"image": {"bytes": image_bytes, "path": "third.jpg"},
+         "class_label": "Strawberry___Leaf_scorch", "split": "test"},
     ]
     pq.write_table(pa.Table.from_pylist(rows, schema=schema), parquet_path)
 
@@ -46,14 +48,20 @@ def test_bootstrap_reads_only_matching_test_rows_from_hub_parquet(tmp_path, monk
     )
 
     result = bootstrap.bootstrap_plantvillage_test_sample(
-        tmp_path / "images", ["Apple___Apple_scab"], limit=2
+        tmp_path / "images",
+        ["Apple___Apple_scab", "Tomato___Late_blight", "Strawberry___Leaf_scorch"],
+        limit=3,
     )
 
-    assert result["images_downloaded"] == 1
-    assert result["class_names_matched"] == ["Apple___Apple_scab"]
+    assert result["images_downloaded"] == 3
+    assert result["class_names_matched"] == [
+        "Apple___Apple_scab", "Strawberry___Leaf_scorch", "Tomato___Late_blight"
+    ]
+    assert result["class_count"] == 3
     assert result["source_split"] == "test metadata field; only held-out rows are selected"
     assert (tmp_path / "images/Apple___Apple_scab/pv_test_000000.jpg").is_file()
-    assert not (tmp_path / "images/Apple___Apple_scab/pv_test_000001.jpg").exists()
+    assert (tmp_path / "images/Tomato___Late_blight/pv_test_000001.jpg").is_file()
+    assert (tmp_path / "images/Strawberry___Leaf_scorch/pv_test_000002.jpg").is_file()
 
 
 def test_bootstrap_reports_missing_parquet_shards(tmp_path, monkeypatch):
@@ -70,3 +78,24 @@ def test_bootstrap_reports_missing_parquet_shards(tmp_path, monkeypatch):
         assert "No Parquet shards" in str(exc)
     else:
         raise AssertionError("Missing Parquet shard should fail with a clear diagnostic")
+
+
+def test_dataset_discovery_round_robins_class_folders(tmp_path):
+    from crop_disease.workflow import discover_dataset_images
+
+    for label in ["Apple___Apple_scab", "Tomato___Late_blight", "Strawberry___Leaf_scorch"]:
+        folder = tmp_path / label
+        folder.mkdir()
+        for index in range(3):
+            (folder / f"image_{index}.jpg").write_bytes(b"image")
+
+    selected = discover_dataset_images(tmp_path, limit=5)
+    labels = [path.parent.name for path in selected]
+
+    assert labels == [
+        "Apple___Apple_scab",
+        "Strawberry___Leaf_scorch",
+        "Tomato___Late_blight",
+        "Apple___Apple_scab",
+        "Strawberry___Leaf_scorch",
+    ]
