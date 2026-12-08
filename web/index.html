@@ -25,7 +25,7 @@
     <article><small>Workflow</small><strong>5 stages</strong><span>Ingestion · Analysis · Reasoning · Treatment · Monitoring</span></article>
   </div>
   <div class="section-title"><h2>How the system works</h2></div>
-  <div class="panel"><ol><li>Read approved local datasets and validate their structure.</li><li>Summarise crop and disease records, with soil/weather fields only where present.</li><li>Review evidence and uncertainty before treatment guidance.</li><li>Track later observations where stable farm, plot and date identifiers exist.</li></ol><p class="note">Treatment guidance and monitoring outcomes require verified sources and human review. A dataset summary is not a disease forecast.</p></div>
+  <div class="panel"><ol><li>Read approved crop images already stored in the backend dataset directory.</li><li>Classify the image, then combine the result with available crop context and retrieved agricultural evidence.</li><li>Review evidence and uncertainty before treatment guidance.</li><li>Track later observations and send worsening cases back for one bounded reasoning and treatment review.</li></ol><p class="note">Treatment guidance and monitoring outcomes require verified sources and human review. The classifier is PlantVillage-trained; it is not validated for all crops or field conditions.</p></div>
 </section>
 <section id="datasets" class="view hidden">
   <div class="section-title"><div><small class="eyebrow">SOURCE REGISTER</small><h2>Dataset catalogue</h2><p>Planned and existing sources, their roles and verification status.</p></div><button class="link" id="refresh-datasets">Refresh</button></div>
@@ -33,8 +33,8 @@
   <div class="panel note">A listed source is not automatically installed or approved for training. We verify the actual files, labels, licence and provenance before use.</div>
 </section>
 <section id="analysis" class="view hidden">
-  <div class="section-title"><div><small class="eyebrow">AUTOMATED DATA ANALYSIS</small><h2>Run dataset analysis</h2><p>Scan the configured dataset directory on the backend.</p></div></div>
-  <div class="panel"><p>Dataset folder: <code>data/datasets/</code></p><p class="note">Add approved CSV or JSON datasets to the backend folder. The system will inspect crop, disease, date, location, weather and soil columns it can identify. It will not invent missing values or join unrelated sources.</p><button class="primary" id="run-analysis">Scan and analyse datasets</button><div id="analysis-result" class="result hidden"></div></div>
+  <div class="section-title"><div><small class="eyebrow">FOUR-AGENT DATASET ANALYSIS</small><h2>Run four-agent analysis</h2><p>Process images already stored in the approved backend dataset folder.</p></div></div>
+  <div class="panel"><p>Image dataset folder: <code>data/image_datasets/</code></p><p class="note">The Vision Agent reads existing dataset images. Reasoning retrieves agricultural evidence; Treatment checks source authorization; Monitoring checks linked follow-up records. No image upload or NASA weather API is used.</p><button class="primary" id="run-analysis">Run four-agent dataset analysis</button><div id="analysis-result" class="result hidden"></div></div>
 </section>
 <footer>AGROMIND · MULTI-AGENTIC CROP DISEASE FRAMEWORK <span>Research prototype</span></footer>
 </main>
