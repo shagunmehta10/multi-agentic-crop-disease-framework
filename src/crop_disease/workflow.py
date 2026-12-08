@@ -13,6 +13,8 @@ from typing import Any
 from langgraph.graph import END, START, StateGraph
 
 from crop_disease.agents import monitoring_agent, reasoning_agent, treatment_agent, vision_agent
+from crop_disease.agents.vision import _download_model_artifacts, _load_class_names, _model_paths
+from crop_disease.services.image_dataset_bootstrap import bootstrap_plantvillage_test_sample
 from crop_disease.services.reporting import reporting_agent
 from crop_disease.services.database import save_case
 from crop_disease.state import CropWorkflowState
@@ -88,8 +90,35 @@ def discover_dataset_images(root: str | Path | None = None, limit: int = MAX_DAT
 
 
 def run_dataset_vision_batch(root: str | Path | None = None, limit: int = MAX_DATASET_IMAGES_PER_RUN) -> dict[str, Any]:
-    """Run all four agents on existing dataset images and persist traceable case reports."""
+    """Run all four agents on existing dataset images and persist traceable case reports.
+
+    If the approved image folder is empty, provision a small labelled PlantVillage
+    research sample from Hugging Face. The model must be configured and its class
+    names must match; no arbitrary or unlabelled image is introduced.
+    """
     images = discover_dataset_images(root, limit)
+    bootstrap_result = None
+    if not images and root is None:
+        try:
+            _download_model_artifacts()
+            _, class_path = _model_paths()
+            if not class_path.is_file():
+                raise FileNotFoundError("Model class_names.json is unavailable; configure CROP_DISEASE_MODEL_BASE_URL.")
+            class_names = _load_class_names(class_path)
+            bootstrap_result = bootstrap_plantvillage_test_sample(
+                DEFAULT_IMAGE_DATASET_DIR, class_names, limit=min(limit, 25)
+            )
+            images = discover_dataset_images(None, limit)
+        except Exception as exc:
+            return {
+                "status": "dataset_bootstrap_failed",
+                "dataset_directory": str(DEFAULT_IMAGE_DATASET_DIR),
+                "images_processed": 0,
+                "limit": limit,
+                "bootstrap_error": type(exc).__name__,
+                "message": "No local dataset images were present and automatic sample provisioning failed. Verify the model artifact URL, class_names.json, and Hugging Face dataset availability.",
+                "results": [],
+            }
     outcomes = []
     for image_path in images:
         result = workflow.invoke({
@@ -118,6 +147,7 @@ def run_dataset_vision_batch(root: str | Path | None = None, limit: int = MAX_DA
         "images_processed": len(outcomes),
         "limit": limit,
         "results": outcomes,
+        "dataset_bootstrap": bootstrap_result,
         "limitations": [
             "The current MobileNetV2 model was trained on PlantVillage and is not validated for every crop or field condition.",
             "Model softmax scores are uncalibrated and are not disease probabilities.",
