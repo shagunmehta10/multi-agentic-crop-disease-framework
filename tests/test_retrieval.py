@@ -132,7 +132,7 @@ def test_healthy_prediction_skips_disease_evidence_and_treatment():
 def test_exact_but_not_fully_reviewed_extension_source_is_reported_not_authorized():
     from crop_disease.agents.reasoning import reasoning_agent
     from crop_disease.agents.treatment import treatment_agent
-    from crop_disease.services import retrieval
+    from crop_disease.agents import reasoning as reasoning_module
 
     source = {
         **_doc("extension", "Grape Black rot", "crop_disease", "Grape", "Black rot"),
@@ -141,12 +141,12 @@ def test_exact_but_not_fully_reviewed_extension_source_is_reported_not_authorize
         "treatment_authorization_scope": "none",
     }
     state = {"diagnosis": {"crop": "Grape", "disease": "Black rot"}}
-    original = retrieval.retrieve_evidence
-    retrieval.retrieve_evidence = lambda crop, disease: [source]
+    original = reasoning_module.retrieve_evidence
+    reasoning_module.retrieve_evidence = lambda crop, disease: [source]
     try:
         reasoning = reasoning_agent(state)
     finally:
-        retrieval.retrieve_evidence = original
+        reasoning_module.retrieve_evidence = original
     assert reasoning["evidence_status"] == "disease_specific_evidence_available"
     assert reasoning["reasoning_summary"]["reviewed_source_count"] == 0
     assert reasoning["reasoning_summary"]["full_text_review_pending_source_count"] == 1
