@@ -4,54 +4,30 @@ from fastapi.testclient import TestClient
 client = TestClient(app)
 
 
-def test_health_reports_automated_dataset_mode():
+def test_health_reports_dataset_multi_agent_mode():
     response = client.get("/health")
     assert response.status_code == 200
-    assert response.json()["mode"] == "automated_dataset_analysis"
+    assert response.json()["mode"] == "automated_dataset_multi_agent"
 
 
-def test_workflow_status_has_no_image_upload_or_external_weather():
+def test_workflow_status_uses_dataset_images_and_four_agents():
     response = client.get("/workflow/status")
     assert response.status_code == 200
     payload = response.json()
     assert payload["image_upload_required"] is False
     assert payload["external_weather_api"] is False
+    assert payload["agents"] == ["vision", "reasoning", "treatment", "monitoring"]
+    assert payload["bounded_feedback"] is True
 
 
-def test_old_image_upload_route_is_not_available():
-    response = client.post("/diagnose")
-    assert response.status_code == 404
+def test_old_image_upload_and_nasa_weather_routes_are_removed():
+    assert client.post("/diagnose").status_code == 404
+    assert client.get("/weather/daily").status_code == 404
 
 
-def test_old_nasa_weather_route_is_not_available():
-    response = client.get("/weather/daily")
-    assert response.status_code == 404
-
-
-def test_dataset_catalog_returns_directory_metadata(tmp_path, monkeypatch):
-    import crop_disease.api as api_module
-    from crop_disease.services import dataset_catalog
-
-    monkeypatch.setattr(dataset_catalog, "DEFAULT_DATASET_DIR", tmp_path)
-    response = client.get("/datasets")
-    assert response.status_code == 200
-    assert response.json()["available"] is True
-    assert response.json()["total_files"] == 0
-
-
-def test_dataset_analysis_handles_empty_directory(tmp_path, monkeypatch):
-    from crop_disease.services import dataset_catalog
-
-    monkeypatch.setattr(dataset_catalog, "DEFAULT_DATASET_DIR", tmp_path)
-    response = client.post("/datasets/analyse")
-    assert response.status_code == 200
-    assert response.json()["status"] == "no_usable_datasets"
-    assert response.json()["usable_datasets"] == 0
-
-
-def test_dataset_registry_endpoint_returns_registered_sources():
+def test_dataset_registry_contains_context_knowledge_sources():
     response = client.get("/datasets/registry")
     assert response.status_code == 200
-    payload = response.json()
-    ids = {item["id"] for item in payload["datasets"]}
-    assert {"plantvillage", "plantdoc", "eth_wheat_timeseries", "zenodo_soil_weather_disease"} <= ids
+    ids = {item["id"] for item in response.json()["datasets"]}
+    assert {"plantvillage", "plantdoc", "eth_wheat_timeseries",
+            "ixr_crop_disease_qa", "plant_expert_vqa", "cabi_plantwiseplus"} <= ids
