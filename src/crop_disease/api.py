@@ -1,20 +1,20 @@
-"""FastAPI endpoints for automated, dataset-driven crop disease analysis."""
+"""FastAPI endpoints for automated dataset-driven multi-agent crop intelligence."""
+import json
+from pathlib import Path
+
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from pathlib import Path
-import json
 
 from crop_disease import __version__
 from crop_disease.services.database import get_case, list_cases
 from crop_disease.services.dataset_catalog import inspect_dataset_directory, analyse_datasets
-from crop_disease.workflow import dataset_workflow
+from crop_disease.workflow import discover_dataset_images, run_dataset_vision_batch
 
 app = FastAPI(
     title="AgroMultiAgent",
-    description="Automated crop-disease dataset discovery, analysis and evidence review.",
+    description="Automated crop-disease analysis using dataset images, four agents and evidence retrieval.",
     version=__version__,
 )
-
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["https://agromultiagent.vercel.app"],
@@ -27,26 +27,37 @@ app.add_middleware(
 
 @app.get("/health", tags=["system"])
 def health():
-    return {"status": "ok", "service": "agromultiagent-api", "mode": "automated_dataset_analysis"}
+    return {"status": "ok", "service": "agromultiagent-api", "mode": "automated_dataset_multi_agent"}
 
 
 @app.get("/workflow/status", tags=["workflow"])
 def workflow_status():
     catalog = inspect_dataset_directory()
+    images = discover_dataset_images()
     return {
-        "mode": "automated_dataset_analysis",
+        "mode": "automated_dataset_multi_agent",
         "image_upload_required": False,
         "external_weather_api": False,
         "dataset_directory": catalog["directory"],
         "dataset_files": catalog["total_files"],
-        "agents": ["dataset_ingestion", "disease_analysis", "reasoning", "treatment", "monitoring"],
-        "recommendations_enabled": False,
+        "dataset_image_directory": "data/image_datasets",
+        "dataset_images_available": len(images),
+        "agents": ["vision", "reasoning", "treatment", "monitoring"],
+        "shared_context": True,
+        "bounded_feedback": True,
     }
 
 
 @app.get("/datasets", tags=["datasets"])
 def dataset_catalog():
     return inspect_dataset_directory()
+
+
+@app.get("/datasets/images", tags=["datasets"])
+def dataset_images():
+    images = discover_dataset_images()
+    return {"directory": "data/image_datasets", "total_images": len(images),
+            "items": [{"path": str(p), "relative_path": str(p.relative_to(Path("data/image_datasets")))} for p in images[:500]]}
 
 
 @app.get("/datasets/registry", tags=["datasets"])
@@ -63,17 +74,8 @@ def dataset_analysis():
 
 
 @app.post("/workflow/run", tags=["workflow"])
-def workflow_run():
-    result = dataset_workflow.invoke({"messages": []})
-    analysis = result.get("analysis", {})
-    return {
-        **analysis,
-        "workflow_status": result.get("status"),
-        "reasoning": result.get("reasoning"),
-        "treatment": result.get("treatment"),
-        "monitoring": result.get("monitoring"),
-        "messages": result.get("messages", []),
-    }
+def workflow_run(limit: int = Query(default=25, ge=1, le=100)):
+    return run_dataset_vision_batch(limit=limit)
 
 
 @app.get("/cases", tags=["history"])
