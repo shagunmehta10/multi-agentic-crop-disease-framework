@@ -1,10 +1,8 @@
 """Reasoning agent: combine diagnosis, explicit context and traceable evidence."""
 from __future__ import annotations
 
-from datetime import date, timedelta
 
 from crop_disease.services.retrieval import retrieve_evidence
-from crop_disease.services.weather import fetch_daily_weather
 from crop_disease.state import CropWorkflowState
 
 
@@ -36,27 +34,12 @@ async def reasoning_agent(state: CropWorkflowState) -> CropWorkflowState:
     ]
     general = [item for item in evidence if item.get("scope") == "general"]
 
-    weather_context = state.get("weather_context")
     messages = []
-    latitude, longitude = state.get("latitude"), state.get("longitude")
-    observation_date = state.get("observation_date")
-    if latitude is not None and longitude is not None and observation_date:
-        try:
-            day = date.fromisoformat(observation_date)
-            weather_context = await fetch_daily_weather(
-                latitude, longitude, day - timedelta(days=6), day
-            )
-            messages.append("NASA POWER weather context retrieved for the explicitly supplied coordinates and dates.")
-        except (ValueError, TypeError):
-            messages.append("Weather context was not retrieved: check the supplied coordinates and observation date.")
-        except Exception as exc:
-            messages.append(f"Weather context unavailable ({type(exc).__name__}); no weather-based inference was made.")
 
     if not specific:
         return {
             "retrieved_evidence": general,
             "evidence_status": "disease_specific_evidence_missing",
-            "weather_context": weather_context or {},
             "status": "evidence_insufficient",
             "messages": messages + [
                 f"No verified crop- and disease-specific source was found for {crop} — {disease}.",
