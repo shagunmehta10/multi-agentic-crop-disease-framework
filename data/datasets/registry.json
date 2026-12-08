@@ -197,6 +197,97 @@
       "licence": "Check product-specific access and reuse terms",
       "status": "source_portal_data_product_selection_required",
       "validation_note": "Weather records may only be matched to crop observations with defensible station/location and date/time alignment."
+    },
+    {
+      "id": "ixr_crop_disease_qa",
+      "name": "Crop Disease Q&A (IXR)",
+      "publisher": "IXR / Hugging Face dataset publisher",
+      "url": "https://huggingface.co/datasets/ixrbhii/crop-disease-qa",
+      "doi": null,
+      "role": [
+        "contextual_rag_candidate",
+        "symptom_and_management_qa"
+      ],
+      "coverage": {
+        "reported_crops": 42,
+        "reported_records": 9076,
+        "detailed_management_crops": 16,
+        "symptom_only_crops": 26
+      },
+      "modalities": [
+        "crop",
+        "disease",
+        "growth_stage",
+        "symptom_qa",
+        "management_qa",
+        "pest_qa"
+      ],
+      "soil": false,
+      "weather": false,
+      "time_series": false,
+      "licence": "CC BY 4.0 (dataset card; attribution required)",
+      "status": "candidate_card_reviewed_source_documents_not_included",
+      "validation_note": "Dataset card reports 9,076 QA records across 42 crops. The detailed 8,844 records were authored from published extension material, but original source documents are not bundled. Use for retrieval/context only after record-level quality review; independently corroborate treatment claims with current official regional guidance. 26 crops have symptom descriptions only."
+    },
+    {
+      "id": "cabi_plantwiseplus",
+      "name": "PlantwisePlus Knowledge Bank",
+      "publisher": "CABI",
+      "url": "https://plantwiseplusknowledgebank.org/",
+      "doi": null,
+      "role": [
+        "expert_agricultural_evidence",
+        "crop_disease_factsheets",
+        "country_specific_management"
+      ],
+      "coverage": {
+        "reported_content_items": 15000,
+        "reported_factsheets": 8500,
+        "reported_host_plants_and_pests": 6500
+      },
+      "modalities": [
+        "technical_factsheets",
+        "farmer_factsheets",
+        "pest_management_decision_guides",
+        "photosheets",
+        "country_resources"
+      ],
+      "soil": null,
+      "weather": null,
+      "time_series": null,
+      "licence": "Access is free; reuse, bulk download and redistribution rights must be checked per content item",
+      "status": "authoritative_retrieval_source_manual_ingestion_and_rights_review_required",
+      "validation_note": "CABI describes scientist-authored technical factsheets and country-specific management resources. Do not scrape or redistribute wholesale without permission; preserve each factsheet's own author, region, date and terms."
+    },
+    {
+      "id": "icar_iasri_rice_maize_images",
+      "name": "ICAR Crop Disease and Insect-pest Image Dataset for Rice and Maize",
+      "publisher": "ICAR-IASRI / Government of India",
+      "url": "https://aikosh.indiaai.gov.in/home/datasets/details/crop_disease_and_insect_pest_image_dataset_for_rice_and_maize.html",
+      "doi": null,
+      "role": [
+        "field_image_vision_validation",
+        "rice_maize_image_training_candidate"
+      ],
+      "coverage": {
+        "reported_crops": 2,
+        "crops": [
+          "Rice",
+          "Maize"
+        ]
+      },
+      "modalities": [
+        "field_images",
+        "disease_labels",
+        "pest_labels",
+        "growth_stage"
+      ],
+      "soil": false,
+      "weather": false,
+      "time_series": false,
+      "licence": "ICAR Data Use License; read full terms before use",
+      "status": "official_dataset_download_and_file_validation_required",
+      "validation_note": "Portal description reports real-field annotated rice and maize images. Download, inspect actual class counts, labels, provenance, files and licence before integrating."
     }
   ]
 }
