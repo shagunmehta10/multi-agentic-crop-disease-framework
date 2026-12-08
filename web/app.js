@@ -4,6 +4,7 @@ const views = ["overview", "datasets", "analysis", "reports"];
 let allCases = [];
 let selectedCaseId = null;
 let busy = false;
+let resumeOffset = Number(sessionStorage.getItem("agromind_dataset_resume_offset") || "0");
 
 const escapeHTML = (value) => String(value ?? "—").replace(/[&<>"']/g, (char) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
@@ -272,6 +273,7 @@ runButton?.addEventListener("click", async () => {
   try {
     const readiness = await request("/workflow/status");
     total = Number(readiness.dataset_images_available || 0);
+    if (offset > total) offset = 0;
     let first = true;
     while (first || offset < total) {
       first = false;
@@ -281,14 +283,24 @@ runButton?.addEventListener("click", async () => {
       finalStatus = batch.status;
       total = Number(batch.total_images_available ?? total);
       offset += Number(batch.images_processed || 0);
+      resumeOffset = offset;
+      sessionStorage.setItem("agromind_dataset_resume_offset", String(resumeOffset));
       renderRunSummary(results, total, offset, finalStatus);
       if (!batch.has_more || Number(batch.images_processed || 0) === 0) break;
       if (batch.memory_guard_triggered) {
-        finalStatus = "Paused to protect server memory. Press Run again to continue with the next images.";
+        finalStatus = "Paused to protect server memory. Press Run again to continue from the next unprocessed image.";
         break;
       }
     }
-    status.textContent = finalStatus === "completed" ? "All available images have been checked." : label(finalStatus);
+    if (offset >= total && total > 0 && finalStatus === "completed") {
+      resumeOffset = 0;
+      sessionStorage.removeItem("agromind_dataset_resume_offset");
+      status.textContent = "All available images have been checked.";
+    } else {
+      status.textContent = finalStatus === "completed"
+        ? "This batch is complete. Press the button again to continue from image " + (offset + 1) + "."
+        : label(finalStatus);
+    }
     await loadAllCases();
     await loadOverview();
   } catch (error) {
