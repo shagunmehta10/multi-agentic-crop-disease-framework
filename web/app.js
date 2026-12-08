@@ -10,12 +10,13 @@ const escapeHTML = (value) => String(value ?? "—").replace(/[&<>"']/g, (char) 
 const statusLabel = (value) => String(value || "—").replaceAll("_", " ");
 
 async function request(path, options = {}) {
+  const { timeoutMs = 30000, ...fetchOptions } = options;
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 30000);
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetch(API_BASE + path, {
-      ...options,
-      headers: { Accept: "application/json", ...(options.headers || {}) },
+      ...fetchOptions,
+      headers: { Accept: "application/json", ...(fetchOptions.headers || {}) },
       signal: controller.signal
     });
     const raw = await response.text();
@@ -133,6 +134,7 @@ async function loadOverview() {
 
 function renderAnalysis(data) {
   const results = Array.isArray(data.results) ? data.results : [];
+  const history = Array.isArray(data.case_history) ? data.case_history : [];
   const limitations = Array.isArray(data.limitations) ? data.limitations : [];
   const resultCards = results.map((item) => {
     const diagnosis = item.diagnosis || {};
@@ -146,17 +148,34 @@ function renderAnalysis(data) {
       '</p><p>' + escapeHTML(messages) + '</p></div><span class="status">' +
       escapeHTML(statusLabel(item.status)) + "</span></article>";
   }).join("");
+  const historyCards = history.map((item) =>
+    '<article class="record"><div><strong>' +
+    escapeHTML([item.crop, item.disease].filter(Boolean).join(" · ") || "Saved case") +
+    '</strong><small>' + escapeHTML(item.id) + ' · ' + escapeHTML(item.created_at) +
+    '</small></div><span class="status">' + escapeHTML(statusLabel(item.status)) + '</span></article>'
+  ).join("");
   const emptyMessage = data.status === "no_images_found"
     ? "No dataset images were found. The workflow completed safely, but the Vision Agent had no images to inspect. Add approved images to the backend data/image_datasets/ folder and run again."
-    : "The workflow returned no case records.";
+    : "No new case records were created by this run.";
+  const diagnostic = data.status === "dataset_bootstrap_failed"
+    ? '<div class="error"><strong>Dataset bootstrap failed:</strong> ' +
+      escapeHTML(data.bootstrap_error_detail || data.message || data.bootstrap_error || "No diagnostic was returned.") +
+      '</div>'
+    : "";
+  const databaseLine = data.database_status
+    ? '<p class="note">Database connected · ' + escapeHTML(data.database_status.saved_cases_returned) +
+      ' saved case records loaded.</p>'
+    : '<p class="note">Saved case history is unavailable in this response.</p>';
   const result = $("#analysis-result");
   result.innerHTML = '<h3>Dataset image run</h3><div class="stats">' +
     '<article><small>Images processed</small><strong>' + escapeHTML(data.images_processed ?? 0) + '</strong></article>' +
     '<article><small>Run status</small><strong>' + escapeHTML(statusLabel(data.status)) + '</strong></article>' +
     '<article><small>Batch limit</small><strong>' + escapeHTML(data.limit ?? "—") + '</strong></article></div>' +
+    diagnostic + databaseLine +
     '<p class="note">The system reads existing backend dataset images. No browser image upload is used.</p>' +
-    '<h3>Case results</h3>' + (resultCards || '<div class="empty">' + escapeHTML(emptyMessage) + '</div>') +
-    '<h3>Research limitations</h3><ul>' + limitations.map((item) => "<li>" + escapeHTML(item) + "</li>").join("") + "</ul>";
+    '<h3>New case results</h3>' + (resultCards || '<div class="empty">' + escapeHTML(emptyMessage) + '</div>') +
+    '<h3>Saved case history</h3>' + (historyCards || '<div class="empty">No saved cases are available yet.</div>') +
+    (limitations.length ? '<h3>Research limitations</h3><ul>' + limitations.map((item) => "<li>" + escapeHTML(item) + "</li>").join("") + "</ul>" : "");
   result.classList.remove("hidden");
 }
 
@@ -168,7 +187,7 @@ if (runButton) {
     const result = $("#analysis-result");
     result.classList.add("hidden");
     try {
-      const response = await request("/workflow/run?limit=25", { method: "POST" });
+      const response = await request("/workflow/run?limit=25", { method: "POST", timeoutMs: 180000 });
       renderAnalysis(response);
       await loadOverview();
     } catch (error) {
