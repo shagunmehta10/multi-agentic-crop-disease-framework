@@ -14,3 +14,40 @@ def test_dataset_image_discovery_respects_limit(tmp_path):
     for name in ("a.jpg", "b.png", "c.webp"):
         (tmp_path / name).write_bytes(b"image")
     assert len(discover_dataset_images(tmp_path, limit=2)) == 2
+
+
+def test_dataset_image_discovery_default_returns_more_than_one_safe_batch(tmp_path):
+    for index in range(12):
+        (tmp_path / f"crop-{index % 3}" / f"leaf-{index}.jpg").parent.mkdir(exist_ok=True)
+        (tmp_path / f"crop-{index % 3}" / f"leaf-{index}.jpg").write_bytes(b"image")
+    assert len(discover_dataset_images(tmp_path)) == 12
+
+
+def test_dataset_batch_offset_selects_next_images_without_repeating(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    import crop_disease.workflow as workflow_module
+
+    paths = []
+    for name in ("first.jpg", "second.jpg", "third.jpg"):
+        path = tmp_path / name
+        path.write_bytes(b"image")
+        paths.append(path)
+    monkeypatch.setattr(workflow_module, "discover_dataset_images", lambda root=None, limit=100000: paths)
+    monkeypatch.setattr(workflow_module, "memory_status", lambda: {"available_mb": 100})
+    monkeypatch.setattr(workflow_module, "memory_budget_exceeded", lambda: False)
+    monkeypatch.setattr(workflow_module, "save_case", lambda report, crop=None, location=None: {"id": "case-1"})
+    monkeypatch.setattr(workflow_module, "workflow", SimpleNamespace(invoke=lambda state: {
+        "case_report": {"evidence": {"sources": []}, "treatment": {}},
+        "diagnosis": {"crop": "Tomato", "disease": "healthy"},
+        "status": "treatment_not_indicated",
+        "evidence_status": "not_applicable_healthy_prediction",
+        "treatment_status": "not_indicated",
+        "monitoring_status": "awaiting_follow_up",
+        "messages": [],
+    }))
+    result = workflow_module.run_dataset_vision_batch(root=tmp_path, limit=1, offset=1)
+    assert result["images_processed"] == 1
+    assert result["results"][0]["dataset_image"] == str(paths[1])
+    assert result["offset"] == 1
+    assert result["total_images_available"] == 3
+    assert result["has_more"] is True
