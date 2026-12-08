@@ -60,8 +60,8 @@ def test_bootstrap_reads_only_matching_test_rows_from_hub_parquet(tmp_path, monk
     assert result["class_count"] == 3
     assert result["source_split"] == "test metadata field; only held-out rows are selected"
     assert (tmp_path / "images/Apple___Apple_scab/pv_test_000000.jpg").is_file()
-    assert (tmp_path / "images/Tomato___Late_blight/pv_test_000001.jpg").is_file()
-    assert (tmp_path / "images/Strawberry___Leaf_scorch/pv_test_000002.jpg").is_file()
+    assert (tmp_path / "images/Strawberry___Leaf_scorch/pv_test_000001.jpg").is_file()
+    assert (tmp_path / "images/Tomato___Late_blight/pv_test_000002.jpg").is_file()
 
 
 def test_bootstrap_reports_missing_parquet_shards(tmp_path, monkeypatch):
