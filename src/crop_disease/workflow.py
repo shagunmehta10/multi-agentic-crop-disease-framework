@@ -85,10 +85,33 @@ def discover_dataset_images(root: str | Path | None = None, limit: int = MAX_DAT
         raise ValueError("limit must be positive")
     if not directory.exists():
         return []
-    return sorted(
-        (path for path in directory.rglob("*") if path.is_file() and path.suffix.lower() in IMAGE_EXTENSIONS),
-        key=lambda path: str(path).casefold(),
-    )[:limit]
+    # Group by the first folder under the dataset root (normally the
+    # crop-disease label), then take one image per class in each round.
+    # This prevents alphabetically early classes from consuming the whole batch.
+    grouped: dict[str, list[Path]] = {}
+    for path in directory.rglob("*"):
+        if not path.is_file() or path.suffix.lower() not in IMAGE_EXTENSIONS:
+            continue
+        relative = path.relative_to(directory)
+        label = relative.parts[0] if len(relative.parts) > 1 else "__unlabelled__"
+        grouped.setdefault(label.casefold(), []).append(path)
+
+    for paths in grouped.values():
+        paths.sort(key=lambda path: str(path).casefold())
+
+    selected: list[Path] = []
+    labels = sorted(grouped)
+    while len(selected) < limit:
+        added_this_round = False
+        for label in labels:
+            if len(selected) >= limit:
+                break
+            if grouped[label]:
+                selected.append(grouped[label].pop(0))
+                added_this_round = True
+        if not added_this_round:
+            break
+    return selected
 
 
 def run_dataset_vision_batch(root: str | Path | None = None, limit: int = MAX_DATASET_IMAGES_PER_RUN) -> dict[str, Any]:
