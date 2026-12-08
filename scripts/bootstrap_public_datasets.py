@@ -16,7 +16,7 @@ from pathlib import Path
 
 from huggingface_hub import HfApi, hf_hub_download
 
-KB_REPO = "rajeshmlresearch/PlantExpertVQA"
+KB_REPO = "SyedNazmusSakib/PlantExpertVQA"
 KB_REPO_TYPE = "dataset"
 KB_TARGET = Path("data/knowledge_base/plantexpertvqa_all_cards.jsonl")
 IMAGE_TARGET = Path("data/image_datasets")
