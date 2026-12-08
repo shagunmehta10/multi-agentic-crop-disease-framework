@@ -85,7 +85,7 @@ def inspect_dataset_directory(root: str | Path | None = None) -> dict[str, Any]:
     if not directory.exists():
         return {"directory": str(directory), "available": False, "datasets": [], "total_files": 0,
                 "message": "No dataset folder found yet. Add approved CSV or JSON files to this folder."}
-    files = sorted(p for p in directory.rglob("*") if p.is_file() and p.suffix.lower() in {".csv", ".json"})
+    files = sorted(p for p in directory.rglob("*") if p.is_file() and p.suffix.lower() in {".csv", ".json"} and p.name.lower() != "registry.json")
     datasets = []
     for path in files[:MAX_FILES]:
         try:
