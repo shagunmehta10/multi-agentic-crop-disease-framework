@@ -110,14 +110,14 @@ def _validated_label(outputs, class_names: list[str]) -> tuple[str, float]:
     return class_names[best_index], float(scores[best_index])
 
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=1)
 def _load_model(model_path: str, modified_time: float):
     # Lazy import and cache avoid loading TensorFlow/model weights on every request.
     import tensorflow as tf
     return tf.keras.models.load_model(model_path, compile=False)
 
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=1)
 def _load_onnx_session(model_path: str, modified_time: float):
     import onnxruntime as ort
 
@@ -125,6 +125,9 @@ def _load_onnx_session(model_path: str, modified_time: float):
     options.intra_op_num_threads = 1
     options.inter_op_num_threads = 1
     options.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
+    options.enable_cpu_mem_arena = False
+    options.enable_mem_pattern = False
+    options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_BASIC
     return ort.InferenceSession(
         model_path,
         sess_options=options,
@@ -143,7 +146,13 @@ def _predict(image_path: str, model_path: Path, class_path: Path) -> tuple[str, 
     class_names = _load_class_names(class_path)
     onnx_path = _onnx_model_path()
 
+    image_file = Path(image_path)
+    if image_file.stat().st_size > 20 * 1024 * 1024:
+        raise ValueError("Dataset image exceeds the 20 MB processing limit.")
     with Image.open(image_path) as source:
+        if source.width * source.height > 25_000_000:
+            raise ValueError("Dataset image exceeds the 25-megapixel processing limit.")
+        source.thumbnail((224, 224))
         image = source.convert("RGB").resize((224, 224))
         batch = np.asarray(image, dtype=np.float32)[None, ...]
 
