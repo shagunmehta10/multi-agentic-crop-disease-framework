@@ -1,25 +1,25 @@
-"""Fetch a tiny, labelled PlantVillage research sample on demand.
+"""Provision a small, labelled PlantVillage smoke-test sample from the Hub.
 
-Only rows marked split='test' in the CC0 re-packaging are downloaded. The
-source images and labels remain isolated in the image lane; no QA cards or
-agricultural treatment evidence are mixed into this directory.
+This deliberately avoids the Hugging Face Dataset Viewer API because that
+service can be temporarily unavailable independently of the Hub file store.
+Only the versioned tiny research subset is downloaded; Parquet is read in small
+batches and only matching held-out rows are written to the image directory.
 """
 from __future__ import annotations
 
-import io
 import json
-import os
 from pathlib import Path
 from typing import Any
 
-import httpx
+from huggingface_hub import HfApi, hf_hub_download
 from PIL import Image
+import pyarrow.parquet as pq
 
-DATASET_ID = "geraldmc/plantvillage-full"
+DATASET_ID = "geraldmc/plantvillage-tiny"
 DATASET_REVISION = "v0.1.0"
-ROWS_API = "https://datasets-server.huggingface.co/filter"
 DEFAULT_SAMPLE_LIMIT = 25
 MAX_IMAGE_BYTES = 8 * 1024 * 1024
+BATCH_SIZE = 32
 
 
 def bootstrap_plantvillage_test_sample(
@@ -27,7 +27,7 @@ def bootstrap_plantvillage_test_sample(
     class_names: list[str],
     limit: int = DEFAULT_SAMPLE_LIMIT,
 ) -> dict[str, Any]:
-    """Download up to limit test-split images whose labels exist in model classes."""
+    """Download up to limit held-out images matching the configured model classes."""
     if not 1 <= limit <= 100:
         raise ValueError("sample limit must be between 1 and 100")
     root = Path(image_dir)
@@ -36,63 +36,96 @@ def bootstrap_plantvillage_test_sample(
     if not allowed:
         raise ValueError("model class_names.json is empty")
 
-    params = {
-        "dataset": DATASET_ID,
-        "config": "default",
-        "split": "train",
-        # Dataset Viewer SQL predicates require double-quoted column names.
-        "where": '"split"=\'test\'',
-        "offset": 0,
-        "length": 100,
-    }
+    api = HfApi()
+    files = api.list_repo_files(
+        repo_id=DATASET_ID,
+        repo_type="dataset",
+        revision=DATASET_REVISION,
+    )
+    parquet_files = sorted(
+        name for name in files
+        if name.startswith("data/") and name.endswith(".parquet")
+    )
+    if not parquet_files:
+        raise FileNotFoundError(
+            f"No Parquet shards were found in {DATASET_ID}@{DATASET_REVISION}."
+        )
+
     downloaded: list[dict[str, str]] = []
     skipped_labels = 0
-    with httpx.Client(timeout=httpx.Timeout(45.0, connect=15.0), follow_redirects=True) as client:
-        response = client.get(ROWS_API, params=params)
-        response.raise_for_status()
-        payload = response.json()
-        rows = payload.get("rows", [])
-        for item in rows:
-            row = item.get("row", {})
-            label = row.get("class_label")
-            image_info = row.get("image") or row.get("img")
-            if label not in allowed:
-                skipped_labels += 1
-                continue
-            if not isinstance(image_info, dict) or not image_info.get("src"):
-                continue
-            target_dir = root / label
-            target_dir.mkdir(parents=True, exist_ok=True)
-            target = target_dir / f"pv_test_{int(item.get('row_idx', len(downloaded))):06d}.jpg"
-            if target.exists() and target.stat().st_size > 0:
+    scanned_rows = 0
+    for filename in parquet_files:
+        shard_path = hf_hub_download(
+            repo_id=DATASET_ID,
+            filename=filename,
+            repo_type="dataset",
+            revision=DATASET_REVISION,
+            cache_dir="/tmp/agromultiagent-dataset-cache",
+        )
+        parquet = pq.ParquetFile(shard_path)
+        for batch in parquet.iter_batches(
+            batch_size=BATCH_SIZE,
+            columns=["image", "class_label", "split"],
+        ):
+            for row in batch.to_pylist():
+                scanned_rows += 1
+                label = row.get("class_label")
+                if row.get("split") != "test":
+                    continue
+                if label not in allowed:
+                    skipped_labels += 1
+                    continue
+                image_info = row.get("image") or {}
+                image_bytes = image_info.get("bytes") if isinstance(image_info, dict) else None
+                if not image_bytes or len(image_bytes) > MAX_IMAGE_BYTES:
+                    continue
+
+                target_dir = root / label
+                target_dir.mkdir(parents=True, exist_ok=True)
+                target = target_dir / f"pv_test_{len(downloaded):06d}.jpg"
+                if target.exists() and target.stat().st_size > 0:
+                    downloaded.append({"path": str(target), "label": label})
+                    if len(downloaded) >= limit:
+                        break
+                    continue
+
+                temporary = target.with_suffix(".download")
+                try:
+                    temporary.write_bytes(image_bytes)
+                    with Image.open(temporary) as image:
+                        image.verify()
+                    temporary.replace(target)
+                except Exception:
+                    temporary.unlink(missing_ok=True)
+                    continue
+
                 downloaded.append({"path": str(target), "label": label})
                 if len(downloaded) >= limit:
                     break
-                continue
-            image_response = client.get(image_info["src"])
-            image_response.raise_for_status()
-            content = image_response.content
-            if not content or len(content) > MAX_IMAGE_BYTES:
-                continue
-            with Image.open(io.BytesIO(content)) as image:
-                image.verify()
-            temporary = target.with_suffix(".download")
-            temporary.write_bytes(content)
-            temporary.replace(target)
-            downloaded.append({"path": str(target), "label": label})
             if len(downloaded) >= limit:
                 break
+        if len(downloaded) >= limit:
+            break
+
+    if not downloaded:
+        raise ValueError(
+            "The Hub sample was reachable, but no held-out images matched the configured model classes."
+        )
 
     manifest = {
         "dataset": DATASET_ID,
         "revision": DATASET_REVISION,
-        "license": "Upstream PlantVillage is CC BY-SA 3.0; the mirror lists CC0-1.0. Preserve upstream attribution and review rights before redistribution.",
-        "source_split": "test metadata field in the publisher's leaf-grouped re-packaging",
+        "license": "CC0 1.0 as declared by the tiny dataset card; retain PlantVillage attribution.",
+        "source_split": "test metadata field; only held-out rows are selected",
         "images_downloaded": len(downloaded),
+        "rows_scanned": scanned_rows,
+        "unmatched_test_labels": skipped_labels,
         "class_names_matched": sorted({item["label"] for item in downloaded}),
         "image_directory": str(root),
-        "use": "research_prototype_inference_smoke_test_only_not_independent_accuracy_validation",
-        "note": "This re-packaging's split is not asserted to be identical to the original Mohanty split or independent of the deployed model's training data.",
+        "use": "research_prototype_smoke_test_only_not_independent_accuracy_validation",
+        "note": "Tiny is a debug-grade subset, not representative for model training or performance claims. The test membership is inherited from the full dataset's split.",
     }
-    (root / "dataset_manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    (root / "dataset_manifest.json").write_text(
+        json.dumps(manifest, indent=2), encoding="utf-8"
+    )
     return manifest
