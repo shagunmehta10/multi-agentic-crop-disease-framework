@@ -1,51 +1,191 @@
-const API_BASE="https://agromultiagent.onrender.com";
-const $=s=>document.querySelector(s);
-const views=["overview","datasets","analysis"];
-function navigate(view){
- views.forEach(v=>$("#"+v).classList.toggle("hidden",v!==view));
- document.querySelectorAll(".nav").forEach(b=>b.classList.toggle("active",b.dataset.view===view));
- $("#heading").textContent=({overview:"A clearer view of crop health.",datasets:"Dataset catalogue",analysis:"Run automated analysis"})[view];
- if(view==="datasets")loadRegistry();
+const API_BASE = "https://agromultiagent.onrender.com";
+const $ = (selector) => document.querySelector(selector);
+const views = ["overview", "datasets", "analysis"];
+let requestController = null;
+
+const escapeHTML = (value) => String(value ?? "—").replace(/[&<>"']/g, (char) => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+}[char]));
+
+const statusLabel = (value) => String(value || "—").replaceAll("_", " ");
+
+async function request(path, options = {}) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 30000);
+  try {
+    const response = await fetch(API_BASE + path, {
+      ...options,
+      headers: { Accept: "application/json", ...(options.headers || {}) },
+      signal: controller.signal
+    });
+    const raw = await response.text();
+    let data;
+    try { data = raw ? JSON.parse(raw) : {}; }
+    catch { throw new Error("The server returned an unreadable response. Please refresh and try again."); }
+    if (!response.ok) {
+      const detail = typeof data.detail === "string" ? data.detail : "Request failed (" + response.status + ").";
+      throw new Error(detail);
+    }
+    return data;
+  } catch (error) {
+    if (error.name === "AbortError") throw new Error("The server took too long to respond. Please try again.");
+    if (error instanceof TypeError) throw new Error("Could not connect to the API. Check your connection and try again.");
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+  }
 }
-document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.view)));
-document.querySelectorAll("[data-open]").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.open)));
-const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-async function request(path,opts){
- const response=await fetch(API_BASE+path,opts);
- const data=await response.json().catch(()=>({detail:"Unexpected server response"}));
- if(!response.ok)throw Error(data.detail||"Request failed");
- return data;
+
+function showView(view) {
+  if (!views.includes(view)) return;
+  views.forEach((name) => {
+    const section = $("#" + name);
+    if (section) section.classList.toggle("hidden", name !== view);
+  });
+  document.querySelectorAll(".nav[data-view]").forEach((button) => {
+    const active = button.dataset.view === view;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-current", active ? "page" : "false");
+  });
+  const heading = $("#heading");
+  if (heading) heading.textContent = ({
+    overview: "A clearer view of crop health.",
+    datasets: "Dataset catalogue",
+    analysis: "Run automated analysis"
+  })[view];
+  if (view === "datasets") loadRegistry();
 }
-function statusLabel(s){return String(s||"—").replaceAll("_"," ");}
-function datasetCard(d){
- const coverage=d.coverage||{};
- const tags=(d.modalities||[]).map(x=>'<span class="tag">'+esc(x.replaceAll("_"," "))+'</span>').join("");
- return '<article class="record dataset-record"><div><strong>'+esc(d.name)+'</strong><small>'+esc(d.publisher||"Publisher not confirmed")+'</small><p>'+esc((d.role||[]).join(" · "))+'</p><div class="tags">'+tags+'</div><small>Coverage: '+esc(coverage.reported_crops??coverage.crop??"Not verified")+' crops · '+esc(coverage.reported_classes??"—")+' classes · '+esc(coverage.reported_images??coverage.reported_records??coverage.catalogue_reported_records??"—")+' images/records</small><br><a href="'+esc(d.url)+'" target="_blank" rel="noopener noreferrer">Open source</a></div><span class="status">'+esc(statusLabel(d.status))+'</span></article>';
-}
-async function loadRegistry(){
- const box=$("#dataset-list");box.textContent="Loading dataset registry…";
- try{const r=await request("/datasets/registry");box.innerHTML=(r.datasets||[]).map(datasetCard).join("")||'<div class="empty">No registered sources.</div>';}
- catch(e){box.innerHTML='<div class="error">'+esc(e.message)+'</div>';}
-}
-async function loadOverview(){
- try{
-  const [status,catalog]=await Promise.all([request("/workflow/status"),request("/datasets")]);
-  $("#file-count").textContent=catalog.total_files??0;
-  $("#usable-count").textContent=status.dataset_images_available??0;
-  $("#api-status").textContent="API: online";
- }catch(e){$("#api-status").textContent="API unavailable";}
-}
-function renderAnalysis(d){
- const results=(d.results||[]).map(x=>'<article class="record"><div><strong>'+esc(x.diagnosis?.crop||"Unclassified image")+' '+esc(x.diagnosis?.disease||"")+'</strong><small>Case '+esc(x.case_id)+' · '+esc(x.dataset_image)+'</small><p>Evidence: '+esc(statusLabel(x.evidence_status))+' · Treatment: '+esc(statusLabel(x.treatment_status))+' · Monitoring: '+esc(statusLabel(x.monitoring_status))+'</p><p>'+esc((x.messages||[]).join(" "))+'</p></div><span class="status">'+esc(statusLabel(x.status))+'</span></article>').join("");
- const limits=(d.limitations||[]).map(x=>'<li>'+esc(x)+'</li>').join("");
- $("#analysis-result").innerHTML='<h3>Dataset image run</h3><div class="stats"><article><small>Images processed</small><strong>'+esc(d.images_processed??0)+'</strong></article><article><small>Run status</small><strong>'+esc(statusLabel(d.status))+'</strong></article><article><small>Batch limit</small><strong>'+esc(d.limit??"—")+'</strong></article></div><p class="note">The system processed existing dataset images. No browser image upload was used.</p><h3>Case results</h3>'+(results||'<div class="empty">No dataset images found. Add approved images to the backend dataset folder.</div>')+'<h3>Limitations</h3><ul>'+limits+'</ul>';
- $("#analysis-result").classList.remove("hidden");
-}
-$("#run-analysis").addEventListener("click",async()=>{
- const b=$("#run-analysis");b.disabled=true;b.textContent="Running four agents…";$("#analysis-result").classList.add("hidden");
- try{const d=await request("/workflow/run?limit=25",{method:"POST"});renderAnalysis(d);loadOverview();}
- catch(e){$("#analysis-result").innerHTML='<div class="error">'+esc(e.message)+'</div>';$("#analysis-result").classList.remove("hidden");}
- finally{b.disabled=false;b.textContent="Run four-agent dataset analysis";}
+
+document.querySelectorAll("[data-view]").forEach((button) => {
+  button.addEventListener("click", () => showView(button.dataset.view));
 });
-$("#refresh-datasets").addEventListener("click",loadRegistry);
-request("/health").then(d=>{$("#api-status").textContent="API: "+d.status;loadOverview();}).catch(()=>$("#api-status").textContent="API unavailable");
+document.querySelectorAll("[data-open]").forEach((button) => {
+  button.addEventListener("click", () => showView(button.dataset.open));
+});
+
+function renderDataset(dataset) {
+  const coverage = dataset.coverage || {};
+  const modalities = Array.isArray(dataset.modalities) ? dataset.modalities : [];
+  const roles = Array.isArray(dataset.role) ? dataset.role : [];
+  const tags = modalities.map((item) => '<span class="tag">' + escapeHTML(item.replaceAll("_", " ")) + "</span>").join("");
+  const sourceLink = /^https?:\/\//i.test(dataset.url || "")
+    ? '<a href="' + escapeHTML(dataset.url) + '" target="_blank" rel="noopener noreferrer">Open source ↗</a>'
+    : "";
+  const count = coverage.reported_images ?? coverage.reported_records ?? coverage.catalogue_reported_records ?? "Not reported";
+  return '<article class="record dataset-record"><div><strong>' + escapeHTML(dataset.name) +
+    '</strong><small>' + escapeHTML(dataset.publisher || "Publisher not confirmed") +
+    '</small><p>' + escapeHTML(roles.join(" · ")) + '</p><div class="tags">' + tags +
+    '</div><small>Coverage: ' + escapeHTML(coverage.reported_crops ?? "Not verified") +
+    ' crops · ' + escapeHTML(coverage.reported_classes ?? "—") + ' classes · ' +
+    escapeHTML(count) + ' images / records</small><br>' + sourceLink +
+    '</div><span class="status">' + escapeHTML(statusLabel(dataset.status)) + "</span></article>";
+}
+
+async function loadRegistry() {
+  const container = $("#dataset-list");
+  if (!container) return;
+  container.innerHTML = '<div class="empty">Loading the dataset register…</div>';
+  try {
+    const response = await request("/datasets/registry");
+    const datasets = Array.isArray(response.datasets) ? response.datasets : [];
+    container.innerHTML = datasets.length
+      ? datasets.map(renderDataset).join("")
+      : '<div class="empty">No datasets are registered yet.</div>';
+  } catch (error) {
+    container.innerHTML = '<div class="error">' + escapeHTML(error.message) + '</div>';
+  }
+}
+
+async function loadOverview() {
+  const apiStatus = $("#api-status");
+  try {
+    const [workflow, catalog] = await Promise.all([
+      request("/workflow/status"),
+      request("/datasets")
+    ]);
+    $("#file-count").textContent = catalog.total_files ?? 0;
+    $("#usable-count").textContent = workflow.dataset_images_available ?? 0;
+    if (apiStatus) {
+      apiStatus.textContent = "API: online";
+      apiStatus.classList.remove("error");
+    }
+    const imageCount = Number(workflow.dataset_images_available || 0);
+    const existing = $("#dataset-readiness");
+    if (existing) existing.remove();
+    if (imageCount === 0) {
+      const notice = document.createElement("div");
+      notice.id = "dataset-readiness";
+      notice.className = "note";
+      notice.textContent = "The API is online, but no dataset images are installed yet. Add approved image files to the backend data/image_datasets/ folder before running the Vision Agent.";
+      $("#overview .stats")?.insertAdjacentElement("afterend", notice);
+    }
+  } catch (error) {
+    if (apiStatus) {
+      apiStatus.textContent = "API: unavailable";
+      apiStatus.title = error.message;
+    }
+    ["file-count", "usable-count"].forEach((id) => {
+      const element = $("#" + id);
+      if (element) element.textContent = "—";
+    });
+  }
+}
+
+function renderAnalysis(data) {
+  const results = Array.isArray(data.results) ? data.results : [];
+  const limitations = Array.isArray(data.limitations) ? data.limitations : [];
+  const resultCards = results.map((item) => {
+    const diagnosis = item.diagnosis || {};
+    const messages = Array.isArray(item.messages) ? item.messages.join(" ") : "";
+    return '<article class="record"><div><strong>' +
+      escapeHTML([diagnosis.crop, diagnosis.disease].filter(Boolean).join(" · ") || "Unclassified image") +
+      '</strong><small>Case ' + escapeHTML(item.case_id) + ' · ' + escapeHTML(item.dataset_image) +
+      '</small><p>Evidence: ' + escapeHTML(statusLabel(item.evidence_status)) +
+      ' · Treatment: ' + escapeHTML(statusLabel(item.treatment_status)) +
+      ' · Monitoring: ' + escapeHTML(statusLabel(item.monitoring_status)) +
+      '</p><p>' + escapeHTML(messages) + '</p></div><span class="status">' +
+      escapeHTML(statusLabel(item.status)) + "</span></article>";
+  }).join("");
+  const emptyMessage = data.status === "no_images_found"
+    ? "No dataset images were found. The workflow completed safely, but the Vision Agent had no images to inspect. Add approved images to the backend data/image_datasets/ folder and run again."
+    : "The workflow returned no case records.";
+  const result = $("#analysis-result");
+  result.innerHTML = '<h3>Dataset image run</h3><div class="stats">' +
+    '<article><small>Images processed</small><strong>' + escapeHTML(data.images_processed ?? 0) + '</strong></article>' +
+    '<article><small>Run status</small><strong>' + escapeHTML(statusLabel(data.status)) + '</strong></article>' +
+    '<article><small>Batch limit</small><strong>' + escapeHTML(data.limit ?? "—") + '</strong></article></div>' +
+    '<p class="note">The system reads existing backend dataset images. No browser image upload is used.</p>' +
+    '<h3>Case results</h3>' + (resultCards || '<div class="empty">' + escapeHTML(emptyMessage) + '</div>') +
+    '<h3>Research limitations</h3><ul>' + limitations.map((item) => "<li>" + escapeHTML(item) + "</li>").join("") + "</ul>";
+  result.classList.remove("hidden");
+}
+
+const runButton = $("#run-analysis");
+if (runButton) {
+  runButton.addEventListener("click", async () => {
+    runButton.disabled = true;
+    runButton.textContent = "Running four agents…";
+    const result = $("#analysis-result");
+    result.classList.add("hidden");
+    try {
+      const response = await request("/workflow/run?limit=25", { method: "POST" });
+      renderAnalysis(response);
+      await loadOverview();
+    } catch (error) {
+      result.innerHTML = '<div class="error">' + escapeHTML(error.message) + '</div>';
+      result.classList.remove("hidden");
+    } finally {
+      runButton.disabled = false;
+      runButton.textContent = "Run four-agent dataset analysis";
+    }
+  });
+}
+
+$("#refresh-datasets")?.addEventListener("click", loadRegistry);
+request("/health").then(() => loadOverview()).catch((error) => {
+  const apiStatus = $("#api-status");
+  if (apiStatus) {
+    apiStatus.textContent = "API: unavailable";
+    apiStatus.title = error.message;
+  }
+});
