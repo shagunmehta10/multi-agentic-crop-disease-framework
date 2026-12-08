@@ -55,6 +55,7 @@ def reasoning_agent(state: CropWorkflowState) -> CropWorkflowState:
         "growth_stage": state.get("growth_stage"),
         "location": state.get("location"),
         "exact_match_source_count": len(exact_match),
+        "specific_source_count": len(exact_match),
         "reviewed_source_count": len(reviewed),
         "treatment_authorized_source_count": len(authorised),
         "context_card_count": len(context_cards),
