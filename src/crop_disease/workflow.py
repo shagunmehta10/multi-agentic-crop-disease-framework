@@ -85,29 +85,35 @@ def discover_dataset_images(root: str | Path | None = None, limit: int = MAX_DAT
         raise ValueError("limit must be positive")
     if not directory.exists():
         return []
-    # Group by the first folder under the dataset root (normally the
-    # crop-disease label), then take one image per class in each round.
-    # This prevents alphabetically early classes from consuming the whole batch.
-    grouped: dict[str, list[Path]] = {}
+    # First balance by crop, then by disease/health class within each crop.
+    # PlantVillage folder names use Crop___Disease; unlabelled files share
+    # one fallback group and are never mistaken for a known crop.
+    by_crop: dict[str, dict[str, list[Path]]] = {}
     for path in directory.rglob("*"):
         if not path.is_file() or path.suffix.lower() not in IMAGE_EXTENSIONS:
             continue
         relative = path.relative_to(directory)
         label = relative.parts[0] if len(relative.parts) > 1 else "__unlabelled__"
-        grouped.setdefault(label.casefold(), []).append(path)
+        crop = label.split("___", 1)[0].casefold() if "___" in label else "__unlabelled__"
+        by_crop.setdefault(crop, {}).setdefault(label.casefold(), []).append(path)
 
-    for paths in grouped.values():
-        paths.sort(key=lambda path: str(path).casefold())
+    for class_groups in by_crop.values():
+        for paths in class_groups.values():
+            paths.sort(key=lambda path: str(path).casefold())
 
     selected: list[Path] = []
-    labels = sorted(grouped)
+    crops = sorted(by_crop)
     while len(selected) < limit:
         added_this_round = False
-        for label in labels:
+        for crop in crops:
             if len(selected) >= limit:
                 break
-            if grouped[label]:
-                selected.append(grouped[label].pop(0))
+            available_classes = [
+                label for label in sorted(by_crop[crop]) if by_crop[crop][label]
+            ]
+            if available_classes:
+                label = available_classes[0]
+                selected.append(by_crop[crop][label].pop(0))
                 added_this_round = True
         if not added_this_round:
             break
