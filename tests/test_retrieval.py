@@ -93,12 +93,23 @@ def test_plant_expert_card_is_context_not_treatment_authority(tmp_path):
     assert item["review_status"] != "reviewed_full_text"
     assert "Alternaria solani" in item["content"]
 
-def test_plant_expert_cards_can_be_retrieved_for_context(tmp_path):
+def test_plant_expert_cards_are_excluded_from_authoritative_evidence(tmp_path):
     from crop_disease.services import retrieval
     path = tmp_path / "cards.jsonl"
     card = {"id":"card-2","crop":"tomato","disease":"early blight","symptoms":["concentric lesions"]}
     path.write_text(json.dumps(card) + "\n", encoding="utf-8")
     docs = retrieval.load_plant_expert_cards(path)
-    results = retrieval.retrieve_evidence("tomato", "early blight", documents=docs)
-    assert results and results[0]["dataset_source"] == "PlantExpertVQA"
-    assert results[0]["treatment_authorization"] is False
+    assert docs and docs[0]["dataset_source"] == "PlantExpertVQA"
+    assert retrieval.retrieve_evidence("tomato", "early blight", documents=docs) == []
+
+
+def test_curated_evidence_loader_does_not_merge_plant_expert_cards(tmp_path, monkeypatch):
+    from crop_disease.services import retrieval
+    kb = tmp_path / "kb.json"
+    kb.write_text(json.dumps([_doc("icar", "ICAR tomato guidance", "crop_disease", "Tomato", "Early blight")]), encoding="utf-8")
+    cards = tmp_path / "cards.jsonl"
+    cards.write_text(json.dumps({"id":"card-3","crop":"tomato","disease":"early blight"}) + "\n", encoding="utf-8")
+    monkeypatch.setenv("PLANTEXPERT_KB_PATH", str(cards))
+    loaded = retrieval.load_documents(kb)
+    assert [item["id"] for item in loaded] == ["icar"]
+    assert all(item.get("dataset_source") != "PlantExpertVQA" for item in loaded)
