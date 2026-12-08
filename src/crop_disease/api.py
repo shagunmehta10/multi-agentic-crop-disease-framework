@@ -159,6 +159,9 @@ def submit_case_feedback(case_id: str, feedback: FarmerFeedback):
     diagnosis = report.get("diagnosis") or {}
     if not diagnosis.get("crop") or not diagnosis.get("disease"):
         raise HTTPException(status_code=409, detail="This case has no usable crop prediction for reassessment.")
+    baseline_date = (report.get("observation") or {}).get("observation_date") or str(case.get("created_at", ""))[:10]
+    if baseline_date and feedback.observed_on.isoformat() <= baseline_date:
+        raise HTTPException(status_code=422, detail="The update date must be later than the original crop report.")
     saved_feedback = save_case_feedback(
         case_id,
         observed_on=feedback.observed_on.isoformat(),
