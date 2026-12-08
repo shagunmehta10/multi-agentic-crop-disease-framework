@@ -182,9 +182,14 @@ def run_dataset_vision_batch(root: str | Path | None = None, limit: int = MAX_DA
         case_report = result.get("case_report") or {}
         evidence_report = case_report.get("evidence") or {}
         treatment_report = case_report.get("treatment") or {}
+        relative_image = Path(image_path).relative_to(
+            Path(root) if root else DEFAULT_IMAGE_DATASET_DIR
+        )
+        dataset_label = relative_image.parts[0] if len(relative_image.parts) > 1 else None
         outcomes.append({
             "case_id": case["id"],
             "dataset_image": str(image_path),
+            "dataset_label": dataset_label,
             "status": result.get("status", "unknown"),
             "diagnosis": diagnosis or None,
             "evidence_status": result.get("evidence_status", "not_evaluated"),
@@ -198,10 +203,18 @@ def run_dataset_vision_batch(root: str | Path | None = None, limit: int = MAX_DA
         })
         del result, report, diagnosis, case
         gc.collect()
+    class_coverage: dict[str, int] = {}
+    for outcome in outcomes:
+        label = outcome.get("dataset_label")
+        if label:
+            class_coverage[label] = class_coverage.get(label, 0) + 1
+
     return {
         "status": "memory_guard_stopped" if memory_guard_triggered else ("completed" if outcomes else "no_images_found"),
         "dataset_directory": str(Path(root) if root else DEFAULT_IMAGE_DATASET_DIR),
         "images_processed": len(outcomes),
+        "dataset_class_count": len(class_coverage),
+        "dataset_class_coverage": class_coverage,
         "limit": limit,
         "requested_limit": requested_limit,
         "memory_guard_triggered": memory_guard_triggered,
