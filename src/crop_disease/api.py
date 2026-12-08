@@ -1,14 +1,18 @@
 """FastAPI endpoints for automated dataset-driven multi-agent crop intelligence."""
 import json
 from pathlib import Path
+from threading import Lock
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
 from crop_disease import __version__
 from crop_disease.services.database import get_case, list_cases
+from crop_disease.services.runtime_memory import memory_status
 from crop_disease.services.dataset_catalog import inspect_dataset_directory, analyse_datasets
 from crop_disease.workflow import DEFAULT_IMAGE_DATASET_DIR, discover_dataset_images, run_dataset_vision_batch
+
+_WORKFLOW_LOCK = Lock()
 
 app = FastAPI(
     title="AgroMultiAgent",
@@ -50,6 +54,12 @@ def api_root():
 @app.get("/health", tags=["system"])
 def health():
     return {"status": "ok", "service": "agromultiagent-api", "mode": "automated_dataset_multi_agent"}
+
+
+@app.get("/system/memory", tags=["system"])
+def system_memory():
+    """Free, local process/container memory telemetry (psutil + cgroups)."""
+    return {"status": "ok", "memory": memory_status(), "monitoring": "psutil_open_source_no_paid_service"}
 
 
 @app.get("/workflow/status", tags=["workflow"])
@@ -97,16 +107,21 @@ def dataset_analysis():
 
 
 @app.post("/workflow/run", tags=["workflow"])
-def workflow_run(limit: int = Query(default=25, ge=1, le=100)):
-    # Return both this batch's results and the durable case history so the UI
-    # can distinguish "no new cases" from "the database has no records".
-    payload = run_dataset_vision_batch(limit=limit)
-    payload["case_history"] = list_cases(limit)
-    payload["database_status"] = {
-        "connected": True,
-        "saved_cases_returned": len(payload["case_history"]),
-    }
-    return payload
+def workflow_run(limit: int = Query(default=5, ge=1, le=10)):
+    # Prevent overlapping model runs from multiplying ONNX/model memory.
+    if not _WORKFLOW_LOCK.acquire(blocking=False):
+        raise HTTPException(status_code=409, detail="A dataset analysis is already running. Wait for it to finish.")
+    try:
+        payload = run_dataset_vision_batch(limit=limit)
+        payload["case_history"] = list_cases(limit)
+        payload["database_status"] = {
+            "connected": True,
+            "saved_cases_returned": len(payload["case_history"]),
+        }
+        payload["memory_status"] = memory_status()
+        return payload
+    finally:
+        _WORKFLOW_LOCK.release()
 
 
 @app.get("/cases", tags=["history"])
