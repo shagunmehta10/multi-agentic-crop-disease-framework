@@ -110,13 +110,27 @@ def run_dataset_vision_batch(root: str | Path | None = None, limit: int = MAX_DA
             )
             images = discover_dataset_images(None, limit)
         except Exception as exc:
+            # Return actionable diagnostics without exposing configured URLs,
+            # query strings, credentials, or signed image-download links.
+            from httpx import HTTPStatusError, RequestError
+
+            detail = "Automatic sample provisioning failed."
+            if isinstance(exc, FileNotFoundError):
+                detail = str(exc)
+            elif isinstance(exc, HTTPStatusError):
+                detail = f"An external dataset or model-artifact request returned HTTP {exc.response.status_code}."
+            elif isinstance(exc, RequestError):
+                detail = "A network request to the configured model host or Hugging Face could not be completed."
+            elif isinstance(exc, ValueError):
+                detail = str(exc)
             return {
                 "status": "dataset_bootstrap_failed",
                 "dataset_directory": str(DEFAULT_IMAGE_DATASET_DIR),
                 "images_processed": 0,
                 "limit": limit,
                 "bootstrap_error": type(exc).__name__,
-                "message": "No local dataset images were present and automatic sample provisioning failed. Verify the model artifact URL, class_names.json, and Hugging Face dataset availability.",
+                "bootstrap_error_detail": detail,
+                "message": "No local dataset images were present and automatic sample provisioning failed. Check the diagnostic detail, model artifacts, and dataset availability.",
                 "results": [],
             }
     outcomes = []
