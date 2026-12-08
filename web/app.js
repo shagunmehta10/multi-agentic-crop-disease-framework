@@ -30,7 +30,7 @@ async function loadRegistry(){
 async function loadOverview(){
  try{
   const [status,catalog]=await Promise.all([request("/workflow/status"),request("/datasets")]);
-  $("#file-count").textContent=(catalog.total_files??0)+(status.dataset_images_available??0);
+  $("#file-count").textContent=catalog.total_files??0;
   $("#usable-count").textContent=status.dataset_images_available??0;
   $("#api-status").textContent="API: online";
  }catch(e){$("#api-status").textContent="API unavailable";}
