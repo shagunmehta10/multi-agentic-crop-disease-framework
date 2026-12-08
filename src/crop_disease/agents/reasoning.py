@@ -1,7 +1,6 @@
 """Reasoning agent: combine diagnosis, explicit context and traceable evidence."""
 from __future__ import annotations
 
-
 from crop_disease.services.retrieval import retrieve_evidence
 from crop_disease.state import CropWorkflowState
 
@@ -33,17 +32,35 @@ async def reasoning_agent(state: CropWorkflowState) -> CropWorkflowState:
         and item.get("review_status") == "reviewed_full_text"
     ]
     general = [item for item in evidence if item.get("scope") == "general"]
+    context_cards = [
+        item for item in evidence
+        if item.get("dataset_source") == "PlantExpertVQA"
+        and str(item.get("crop", "")).casefold() == str(crop).casefold()
+        and str(item.get("disease", "")).casefold() == str(disease).casefold()
+    ]
 
+    # Keep all traceable retrieved context for reasoning and reporting. The
+    # treatment agent independently filters this list using strict permissions.
+    retrieved = specific + context_cards + general
     messages = []
 
     if not specific:
         return {
-            "retrieved_evidence": general,
+            "retrieved_evidence": retrieved,
             "evidence_status": "disease_specific_evidence_missing",
             "status": "evidence_insufficient",
+            "reasoning_summary": {
+                "crop": crop,
+                "disease": disease,
+                "verified_treatment_source_count": 0,
+                "context_card_count": len(context_cards),
+                "general_source_count": len(general),
+                "note": "Context cards support research understanding only and do not authorize treatment.",
+            },
             "messages": messages + [
                 f"No verified crop- and disease-specific source was found for {crop} — {disease}.",
-                "General IPM references are context only and cannot authorize a treatment recommendation.",
+                f"Retained {len(context_cards)} matching PlantExpertVQA context card(s) for research context only.",
+                "General IPM references and dataset cards cannot authorize a treatment recommendation.",
             ],
         }
 
@@ -53,6 +70,7 @@ async def reasoning_agent(state: CropWorkflowState) -> CropWorkflowState:
         "growth_stage": state.get("growth_stage"),
         "location": state.get("location"),
         "specific_source_count": len(specific),
+        "context_card_count": len(context_cards),
         "general_source_count": len(general),
         "limitations": [
             "A classifier prediction is not a laboratory-confirmed diagnosis.",
@@ -60,11 +78,11 @@ async def reasoning_agent(state: CropWorkflowState) -> CropWorkflowState:
         ],
     }
     return {
-        "retrieved_evidence": specific + general,
+        "retrieved_evidence": retrieved,
         "evidence_status": "disease_specific_evidence_available",
         "reasoning_summary": summary,
         "status": "reasoning_complete",
         "messages": messages + [
-            f"Retrieved {len(specific)} crop- and disease-specific source(s) and {len(general)} general context source(s)."
+            f"Retrieved {len(specific)} verified crop- and disease-specific source(s), {len(context_cards)} context card(s), and {len(general)} general source(s)."
         ],
     }
