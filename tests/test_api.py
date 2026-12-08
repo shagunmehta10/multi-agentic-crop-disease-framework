@@ -31,3 +31,30 @@ def test_dataset_registry_contains_context_knowledge_sources():
     ids = {item["id"] for item in response.json()["datasets"]}
     assert {"plantvillage", "plantdoc", "eth_wheat_timeseries",
             "ixr_crop_disease_qa", "plant_expert_vqa", "cabi_plantwiseplus"} <= ids
+
+
+def test_dataset_image_endpoint_uses_configured_directory(monkeypatch, tmp_path):
+    import crop_disease.api as api
+
+    image = tmp_path / "Tomato" / "leaf.jpg"
+    image.parent.mkdir()
+    image.write_bytes(b"image")
+    monkeypatch.setattr(api, "DEFAULT_IMAGE_DATASET_DIR", tmp_path)
+    monkeypatch.setattr(api, "discover_dataset_images", lambda: [image])
+
+    response = client.get("/datasets/images")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["directory"] == str(tmp_path)
+    assert payload["total_images"] == 1
+    assert payload["items"][0]["relative_path"] == "Tomato/leaf.jpg"
+
+
+def test_workflow_status_reports_configured_image_directory(monkeypatch, tmp_path):
+    import crop_disease.api as api
+
+    monkeypatch.setattr(api, "DEFAULT_IMAGE_DATASET_DIR", tmp_path)
+    monkeypatch.setattr(api, "discover_dataset_images", lambda: [])
+    response = client.get("/workflow/status")
+    assert response.status_code == 200
+    assert response.json()["dataset_image_directory"] == str(tmp_path)
