@@ -1,26 +1,60 @@
 # System architecture
 
+## Current operating mode
+
+The application uses a dataset-first workflow. It recursively discovers approved JPG, JPEG, PNG and WebP images already present in the configured backend image directory (`data/image_datasets/` by default). It does not expose a browser image-upload endpoint and does not call an external weather API.
+
+Structured CSV and JSON files under `data/datasets/` are inspected separately by the dataset catalogue. The catalogue reports observed schema coverage and crop/disease counts; it does not currently join structured records to image cases or infer missing values.
+
 ## Agent responsibilities
-1. **Vision Agent** — receives a leaf image; the planned CNN/transfer-learning model predicts a supported crop-health class and returns confidence. Severity estimation is separate and must be validated.
-2. **Reasoning Agent** — combines validated diagnosis with crop, growth-stage, location, weather, and prior observations. It retrieves supporting agricultural evidence (RAG).
-3. **Treatment Agent** — drafts treatment, prevention, and follow-up options from retrieved sources. It must avoid unsupported pesticide dosages and flag cases needing expert review.
-4. **Monitoring Agent** — compares follow-up images/observations. Worsening or uncertain outcomes should trigger reassessment.
+
+1. **Vision Agent** — runs the existing MobileNetV2 model against a discovered dataset image and returns a supported PlantVillage class prediction. Missing model files, invalid outputs, low scores and crop mismatches stop downstream processing. The score is an uncalibrated softmax value, not a disease probability.
+2. **Reasoning Agent** — retrieves traceable crop/disease context using TF-IDF by default, with optional Chroma retrieval. It separates reviewed, exact crop/disease treatment-authorizing records from general references and PlantExpertVQA context cards.
+3. **Treatment Agent** — independently checks exact crop/disease matching, source validity, full-text review status and explicit treatment authorization. Without all required evidence, treatment is blocked. The current implementation does not generate pesticide products, dosages or spray schedules.
+4. **Monitoring Agent** — validates a dated, user-reported follow-up trend. Worsening or uncertain reports request expert reassessment. Automated image progression comparison is not implemented.
 
 ## Orchestration
-LangGraph owns shared typed state and node transitions. The graph stops after Vision when no validated diagnosis exists, preventing downstream agents from inventing a diagnosis or treatment plan.
 
-## Environmental context
-The weather endpoint retrieves NASA POWER daily temperature (T2M), relative humidity (RH2M), precipitation (PRECTOTCORR), and wind speed (WS2M) for explicitly supplied coordinates and dates. It is not joined to PlantVillage/PlantDoc images as if those images contained GPS coordinates or capture dates.
+LangGraph owns the shared typed state and transitions:
 
-## Evaluation
-- Vision: per-class precision, recall, F1, confusion matrix, and external PlantDoc evaluation.
-- Recommendations: evidence traceability, expert review, safety checks, and relevance.
-- Monitoring: progression agreement on the wheat sequence dataset, with its crop-specific limitation clearly reported.
-- Workflow: node routing, missing-input handling, and API tests.
+```text
+Dataset image -> Vision -> Reasoning -> Treatment -> Monitoring -> Report
+                         |              |
+                         +--------------+-> Report when evidence/treatment is blocked
+Monitoring (worsening) -> one bounded reasoning re-evaluation -> Treatment -> Report
+```
 
+The graph supports one bounded feedback retry when a worsening follow-up is present in its state. The current batch API starts from dataset images and does not itself create a later follow-up observation. Monitoring therefore reports that it is awaiting follow-up unless such state is supplied by an integrating caller. Do not describe batch processing as a completed real-world feedback loop.
 
-## Image inference API
+## Data and persistence
 
-`POST /diagnose` accepts a JPG, PNG, or WebP leaf image (maximum 10 MB) plus optional crop name, growth stage, location, and observation date. The API checks the declared media type, extension, file size, and image bytes before passing a temporary file to the LangGraph workflow. The temporary file is removed after the workflow returns. Until a trained model and matching class-name file exist, the Vision Agent returns a model-not-configured state and downstream reasoning/treatment is not run.
+- `data/datasets/`: approved structured CSV/JSON files for schema inspection and descriptive analysis.
+- `data/image_datasets/`: approved image files used by the Vision Agent.
+- `data/knowledge_base/`: curated agricultural evidence and optional PlantExpertVQA knowledge cards.
+- SQLite is used locally; PostgreSQL is supported through `DATABASE_URL` for hosted case history.
+- Case reports retain model prediction, evidence citations, treatment gate outcome, monitoring status and limitations.
 
-The API's weather endpoint remains separate: callers must supply coordinates and dates explicitly. Weather observations are not inferred from the leaf image.
+Raw datasets and trained model weights should be stored outside Git where size, privacy or licence terms require it. Preserve source attribution, dataset version and licence.
+
+## API
+
+- `GET /health` — service health.
+- `GET /workflow/status` — dataset-first mode and available image count.
+- `GET /datasets` — inspect local structured CSV/JSON files.
+- `GET /datasets/images` — list discovered image paths.
+- `GET /datasets/registry` — source register.
+- `POST /datasets/analyse` — descriptive analysis of structured records.
+- `POST /workflow/run` — run the multi-agent workflow over existing dataset images.
+- `GET /cases` and `GET /cases/{case_id}` — persisted case history.
+- `GET /docs` — interactive API documentation.
+
+The legacy `POST /diagnose` image-upload route and `/weather/daily` endpoint are not part of the current API.
+
+## Evaluation and limitations
+
+- The MobileNetV2 baseline was previously evaluated on a held-out PlantVillage split (94.67% accuracy and 93.41% macro F1, as recorded in project experiment artifacts). These metrics do not establish field accuracy.
+- PlantDoc external evaluation and ETH wheat sequence evaluation remain separate pending tasks until their data are downloaded, audited and evaluated.
+- PlantExpertVQA cards can add context but cannot authorize treatment.
+- The dataset catalogue performs descriptive analysis only; it does not establish causality or validated forecasting.
+- Follow-up trends are user-reported. No image-based progression score or treatment-effect conclusion is generated.
+- Qualified agricultural review remains necessary before action.
