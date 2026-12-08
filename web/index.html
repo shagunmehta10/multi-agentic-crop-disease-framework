@@ -1,42 +1,76 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AgroMind | Crop intelligence</title><link rel="stylesheet" href="/styles.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f7f8f3">
+<meta name="description" content="A simple crop health workspace for reviewing crop reports and recording farmer observations.">
+<title>AgroMind | Crop care workspace</title>
+<link rel="stylesheet" href="/styles.css">
 </head>
 <body>
 <aside class="sidebar">
-  <a class="brand" href="/">AgroMind<span>Crop intelligence workspace</span></a>
-  <nav>
-    <button class="nav active" data-view="overview">Overview</button>
-    <button class="nav" data-view="datasets">Datasets</button>
-    <button class="nav" data-view="analysis">Run analysis</button>
+  <a class="brand" href="/" aria-label="AgroMind home"><span class="brand-mark">A</span><span>AgroMind<small>Crop care workspace</small></span></a>
+  <nav aria-label="Main navigation">
+    <button class="nav active" data-view="overview"><span>⌂</span>Home</button>
+    <button class="nav" data-view="reports"><span>▤</span>Crop reports</button>
+    <button class="nav" data-view="analysis"><span>◎</span>Check dataset</button>
+    <button class="nav" data-view="datasets"><span>▧</span>Information sources</button>
   </nav>
-  <p class="side-note">Research prototype<br><small>Results depend on the quality and coverage of source datasets.</small></p>
+  <div class="side-note"><b>AgroMind research prototype</b><p>Use reports as a guide for review. Ask a local agriculture expert before treating a crop.</p></div>
 </aside>
 <main>
-<header><div><small class="eyebrow">AUTOMATED CROP HEALTH WORKSPACE</small><h1 id="heading">A clearer view of crop health.</h1></div><span id="api-status">Checking API…</span></header>
+<header><div><small class="eyebrow">YOUR FARM WORKSPACE</small><h1 id="heading">Your crop health home</h1></div><span id="api-status" class="offline" role="status">Connecting…</span></header>
 <section id="overview" class="view">
-  <div class="intro"><small class="eyebrow">OBSERVE · ANALYSE · REVIEW</small><h2>Understand crop disease<br>through agricultural data.</h2><p>AgroMind scans approved datasets already available to the system. No manual leaf-image upload is needed.</p><button class="primary" data-open="analysis">Run dataset analysis</button></div>
-  <div class="section-title"><div><small class="eyebrow">WORKSPACE</small><h2>At a glance</h2></div></div>
-  <div class="stats">
-    <article><small>Structured data files</small><strong id="file-count">—</strong><span>CSV and JSON files inspected</span></article>
-    <article><small>Dataset images available</small><strong id="usable-count">—</strong><span>Images ready for Vision Agent</span></article>
-    <article><small>Workflow</small><strong>5 stages</strong><span>Ingestion · Analysis · Reasoning · Treatment · Monitoring</span></article>
+  <div class="welcome">
+    <div><span class="eyebrow">WELCOME TO AGROMIND</span><h2>Keep track of your crop health.</h2><p>Review crop reports, see the evidence and tell us how your plants are doing.</p>
+      <div class="welcome-actions"><button class="primary" data-open="reports">View crop reports</button><button class="secondary" data-open="analysis">Check available images</button></div>
+    </div>
+    <div class="welcome-illustration" aria-hidden="true">🌱</div>
   </div>
-  <div class="section-title"><h2>How the system works</h2></div>
-  <div class="panel"><ol><li>Read approved crop images already stored in the backend dataset directory.</li><li>Classify the image, then combine the result with available crop context and retrieved agricultural evidence.</li><li>Review evidence and uncertainty before treatment guidance.</li><li>Track later observations and send worsening cases back for one bounded reasoning and treatment review.</li></ol><p class="note">Treatment guidance and monitoring outcomes require verified sources and human review. The classifier is PlantVillage-trained; it is not validated for all crops or field conditions.</p></div>
+  <div class="section-title"><div><span class="eyebrow">YOUR WORKSPACE</span><h2>At a glance</h2></div></div>
+  <div class="stats">
+    <article><span class="stat-icon">▤</span><small>Saved crop reports</small><strong id="case-count">—</strong><span>Reports from all previous runs</span></article>
+    <article><span class="stat-icon">◉</span><small>Images available to check</small><strong id="usable-count">—</strong><span>Images stored in the approved dataset</span></article>
+    <article><span class="stat-icon">▧</span><small>Information files</small><strong id="file-count">—</strong><span>Crop and research reference files</span></article>
+  </div>
+  <div class="section-title"><div><span class="eyebrow">SIMPLE STEPS</span><h2>How to use AgroMind</h2></div></div>
+  <div class="steps">
+    <article><span>1</span><b>Check crop images</b><p>AgroMind checks images already stored in its approved dataset.</p></article>
+    <article><span>2</span><b>Read your report</b><p>See the model prediction, evidence links and treatment safety status.</p></article>
+    <article><span>3</span><b>Share an update</b><p>Record whether the plant looks better, the same or worse.</p></article>
+  </div>
+  <p class="notice">Important: AgroMind is a research prototype. A model prediction is not a confirmed diagnosis. Ask a local agriculture officer or plant expert before taking treatment action.</p>
 </section>
-<section id="datasets" class="view hidden">
-  <div class="section-title"><div><small class="eyebrow">SOURCE REGISTER</small><h2>Dataset catalogue</h2><p>Planned and existing sources, their roles and verification status.</p></div><button class="link" id="refresh-datasets">Refresh</button></div>
-  <div id="dataset-list" class="records">Loading dataset register…</div>
-  <div class="panel note">A listed source is not automatically installed or approved for training. We verify the actual files, labels, licence and provenance before use.</div>
+<section id="reports" class="view hidden">
+  <div class="section-title"><div><span class="eyebrow">YOUR SAVED RECORDS</span><h2>Crop reports <span class="count" id="report-count">0</span></h2><p>All saved reports are listed here, including reports from earlier runs.</p></div><button class="secondary" id="reload-reports">Refresh reports</button></div>
+  <div class="report-layout">
+    <div class="report-browser">
+      <label class="search-label" for="report-search">Find a crop report</label>
+      <input id="report-search" type="search" placeholder="Search crop, disease or report ID">
+      <label class="search-label" for="report-filter">Show</label>
+      <select id="report-filter"><option value="all">All reports</option><option value="needs-update">Waiting for an update</option><option value="review">Needs expert review</option><option value="healthy">Healthy-class predictions</option></select>
+      <div id="reports-list" class="case-list" aria-live="polite">Loading reports…</div>
+    </div>
+    <div id="report-detail" class="report-detail"><div class="empty">Choose a crop report to see its details and add an update.</div></div>
+  </div>
 </section>
 <section id="analysis" class="view hidden">
-  <div class="section-title"><div><small class="eyebrow">FOUR-AGENT DATASET ANALYSIS</small><h2>Run four-agent analysis</h2><p>Process images already stored in the approved backend dataset folder.</p></div></div>
-  <div class="panel"><p>Image dataset folder: <code>data/image_datasets/</code></p><p class="note">The Vision Agent reads existing dataset images. Reasoning retrieves agricultural evidence; Treatment checks source authorization; Monitoring checks linked follow-up records. No image upload or NASA weather API is used.</p><button class="primary" id="run-analysis">Run four-agent dataset analysis</button><div id="analysis-result" class="result hidden"></div></div>
+  <div class="section-title"><div><span class="eyebrow">DATASET CHECK</span><h2>Check all available images</h2><p>AgroMind works through the approved image folder in small batches so the service stays stable.</p></div></div>
+  <div class="panel">
+    <div class="folder-row"><span class="folder-icon">▧</span><div><b>Approved image folder</b><small>data/image_datasets/</small></div></div>
+    <p class="helper">No photo upload is needed here. The Vision Agent reads the images already stored by the project. The other agents check agricultural references, treatment safety and monitoring status.</p>
+    <button class="primary large" id="run-analysis">Check all available images</button>
+    <p id="run-status" class="helper" role="status">The system will process images in safe batches and add each result to Crop reports.</p>
+    <div id="analysis-result" class="result hidden" aria-live="polite"></div>
+  </div>
 </section>
-<footer>AGROMIND · MULTI-AGENTIC CROP DISEASE FRAMEWORK <span>Research prototype</span></footer>
+<section id="datasets" class="view hidden">
+  <div class="section-title"><div><span class="eyebrow">INFORMATION LIBRARY</span><h2>Information sources</h2><p>See where the crop information comes from and what it is used for.</p></div><button class="secondary" id="refresh-datasets">Refresh</button></div>
+  <div id="dataset-list" class="records">Loading information sources…</div>
+  <p class="notice">A source listed here is not automatically approved for treatment advice. It must be checked for crop, disease, region and current applicability.</p>
+</section>
+<footer>AGROMIND · CROP HEALTH RESEARCH WORKSPACE <span>Research prototype</span></footer>
 </main>
 <script src="/app.js" defer></script>
 </body></html>
