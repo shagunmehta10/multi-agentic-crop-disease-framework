@@ -59,6 +59,7 @@ def reasoning_agent(state: CropWorkflowState) -> CropWorkflowState:
         "specific_source_count": len(exact_match),
         "reviewed_source_count": len(reviewed),
         "treatment_authorized_source_count": len(authorised),
+        "verified_treatment_source_count": len(authorised),
         "context_card_count": len(context_cards),
         "general_source_count": len(general),
         "sources": [
