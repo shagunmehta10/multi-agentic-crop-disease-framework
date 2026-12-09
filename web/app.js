@@ -283,7 +283,7 @@ runButton?.addEventListener("click", async () => {
       results.push(...(batch.results || []));
       finalStatus = batch.status;
       total = Number(batch.total_images_available ?? total);
-      offset += Number(batch.images_processed || 0);
+      offset = Number(batch.next_offset ?? (offset + Number(batch.images_processed || 0)));
       resumeOffset = offset;
       sessionStorage.setItem("agromind_dataset_resume_offset", String(resumeOffset));
       renderRunSummary(results, total, offset, finalStatus);
