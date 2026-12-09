@@ -33,6 +33,7 @@ def test_dataset_batch_offset_selects_next_images_without_repeating(tmp_path, mo
         path.write_bytes(b"image")
         paths.append(path)
     monkeypatch.setattr(workflow_module, "discover_dataset_images", lambda root=None, limit=100000: paths)
+    monkeypatch.setattr(workflow_module, "list_processed_dataset_sources", lambda: set())
     monkeypatch.setattr(workflow_module, "memory_status", lambda: {"available_mb": 100})
     monkeypatch.setattr(workflow_module, "memory_budget_exceeded", lambda: False)
     monkeypatch.setattr(workflow_module, "save_case", lambda report, crop=None, location=None: {"id": "case-1"})
