@@ -15,6 +15,22 @@ const evidenceLabel = (value) => ({
   disease_specific_evidence_available:"Matching crop and disease guides found",
   not_applicable_healthy_prediction:"No disease guide needed for this healthy-class result"
 }[value] || label(value));
+const datasetPurpose = (dataset) => ({
+  plantvillage:"Leaf photos used by the existing image model",
+  plantdoc:"Farm photos for checking how the model works outside a lab",
+  eth_wheat_timeseries:"Wheat photos over time · future research",
+  zenodo_soil_weather_disease:"Possible crop, soil and weather records · not checked yet",
+  india_data_gov:"Government data portal",
+  icar_guidance:"Official crop and disease information",
+  soil_health_card:"Soil test information · access needs checking",
+  imd:"Official India weather information",
+  ixr_crop_disease_qa:"Crop and disease questions for background help only",
+  cabi_plantwiseplus:"Crop care guides · each guide needs review",
+  icar_iasri_rice_maize_images:"Indian field photos of rice and maize",
+  plant_expert_vqa:"Expert-reviewed crop disease questions · background help only",
+  nasa_power_daily_weather:"Weather records · not used by the treatment check",
+  imd_winds_weather:"India weather records · connection pending"
+}[dataset.id] || (Array.isArray(dataset.role) ? dataset.role.map(label).join(" · ") : "Agriculture information source"));
 const datasetStatus = (value) => ({
   used_for_existing_baseline:"Used for the existing image model",
   candidate_data_download_and_mapping_review_required:"Not added yet · needs checking",
@@ -91,7 +107,7 @@ function renderDataset(dataset) {
   const tags = (dataset.modalities || []).map(item => '<span class="tag">' + escapeHTML(label(item)) + "</span>").join("");
   const link = /^https?:\/\//i.test(dataset.url || "") ? '<a href="' + escapeHTML(dataset.url) + '" target="_blank" rel="noopener noreferrer">Open source</a>' : "";
   return '<article class="record"><div><strong>' + escapeHTML(dataset.name) + '</strong><small>' +
-    escapeHTML(dataset.publisher || "Publisher not confirmed") + '</small><p>' + escapeHTML(roles.map(label).join(" · ")) +
+    escapeHTML(dataset.publisher || "Publisher not confirmed") + '</small><p>' + escapeHTML(datasetPurpose(dataset)) +
     '</p><div class="tags">' + tags + '</div><small>Coverage: ' +
     escapeHTML(dataset.coverage?.reported_crops ?? "Not verified") + ' crops · ' +
     escapeHTML(dataset.coverage?.reported_classes ?? "—") + ' classes</small><br>' + link +
