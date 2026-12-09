@@ -23,7 +23,7 @@
 <header><div><small class="eyebrow">YOUR FARM WORKSPACE</small><h1 id="heading">Your crop health home</h1></div><span id="api-status" class="offline" role="status">Connecting…</span></header>
 <section id="overview" class="view">
   <div class="welcome">
-    <div><span class="eyebrow">WELCOME TO AGROMIND</span><h2>Keep track of your crop health.</h2><p>Review crop reports, see the evidence and tell us how your plants are doing.</p>
+    <div><span class="eyebrow">WELCOME TO AGROMIND</span><h2>Keep track of your crop health.</h2><p>Review crop reports, see the evidence and check automated weather context.</p>
       <div class="welcome-actions"><button class="primary" data-open="reports">View crop reports</button><button class="secondary" data-open="analysis">Check available images</button></div>
     </div>
     <div class="welcome-illustration" aria-hidden="true">🌱</div>
@@ -38,12 +38,12 @@
   <div class="steps">
     <article><span>1</span><b>Check crop images</b><p>AgroMind checks images already stored in its approved dataset.</p></article>
     <article><span>2</span><b>Read your report</b><p>See the model prediction, evidence links and treatment safety status.</p></article>
-    <article><span>3</span><b>Share an update</b><p>Record whether the plant looks better, the same or worse.</p></article>
+    <article><span>3</span><b>Automated monitoring</b><p>Weather context is checked when verified field coordinates and dated observations are available.</p></article>
   </div>
   <p class="notice">Important: AgroMind is a research prototype. A model prediction is not a confirmed diagnosis. Ask a local agriculture officer or plant expert before taking treatment action.</p>
 </section>
 <section id="reports" class="view hidden">
-  <div class="section-title"><div><span class="eyebrow">YOUR SAVED RECORDS</span><h2>Crop reports <span class="count" id="report-count">0</span></h2><p>All saved reports are listed here, including reports from earlier runs.</p></div><button class="secondary" id="reload-reports">Refresh reports</button></div>
+  <div class="section-title"><div><span class="eyebrow">YOUR SAVED RECORDS</span><h2>Crop reports <span class="count" id="report-count">0</span></h2><p>All saved reports are listed here, including reports from earlier runs. Monitoring does not require manual farmer updates.</p></div><button class="secondary" id="reload-reports">Refresh reports</button></div>
   <div class="report-layout">
     <div class="report-browser">
       <label class="search-label" for="report-search">Find a crop report</label>
@@ -52,7 +52,7 @@
       <select id="report-filter"><option value="all">All reports</option><option value="needs-update">Waiting for an update</option><option value="review">Needs expert review</option><option value="healthy">Healthy-class predictions</option></select>
       <div id="reports-list" class="case-list" aria-live="polite">Loading reports…</div>
     </div>
-    <div id="report-detail" class="report-detail"><div class="empty">Choose a crop report to see its details and add an update.</div></div>
+    <div id="report-detail" class="report-detail"><div class="empty">Choose a crop report to see its details and see its monitoring status.</div></div>
   </div>
 </section>
 <section id="analysis" class="view hidden">
