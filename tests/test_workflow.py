@@ -104,3 +104,7 @@ def test_dataset_batch_reports_no_more_images_when_all_sources_are_processed(tmp
     assert result["images_processed"] == 0
     assert result["next_offset"] == 1
     assert result["has_more"] is False
+    assert result["status"] == "already_processed"
+    assert result["new_images_available"] == 0
+    assert result["processed_images_available"] == 1
+    assert "already have saved reports" in result["message"]
