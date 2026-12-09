@@ -168,3 +168,75 @@ def test_workflow_status_counts_new_and_previously_processed_images(monkeypatch,
     assert payload["dataset_images_available"] == 2
     assert payload["dataset_new_images_available"] == 1
     assert payload["dataset_processed_images"] == 1
+
+
+
+def test_farmer_feedback_dates_must_be_later_than_all_previous_updates(monkeypatch, tmp_path):
+    from datetime import date, timedelta
+    from crop_disease.services.database import save_case
+
+    monkeypatch.setenv("CROP_DISEASE_DB_PATH", str(tmp_path / "feedback-dates.sqlite3"))
+    saved = save_case({
+        "status": "awaiting_follow_up",
+        "diagnosis": {"crop": "Tomato", "disease": "Early blight"},
+        "observation": {"observation_date": (date.today() - timedelta(days=5)).isoformat()},
+    })
+    first_date = date.today() - timedelta(days=2)
+    first = client.post(
+        f"/cases/{saved['id']}/feedback",
+        json={"observed_on": first_date.isoformat(), "reported_trend": "stable"},
+    )
+    assert first.status_code == 200
+
+    earlier_date = date.today() - timedelta(days=3)
+    earlier = client.post(
+        f"/cases/{saved['id']}/feedback",
+        json={"observed_on": earlier_date.isoformat(), "reported_trend": "improving"},
+    )
+    assert earlier.status_code == 422
+    assert "later than every previous feedback date" in earlier.json()["detail"]
+
+
+def test_uncertain_farmer_feedback_triggers_recheck_without_authorizing_treatment(monkeypatch, tmp_path):
+    from datetime import date, timedelta
+    from crop_disease.services.database import save_case, get_case
+    import crop_disease.api as api
+
+    monkeypatch.setenv("CROP_DISEASE_DB_PATH", str(tmp_path / "uncertain-feedback.sqlite3"))
+    saved = save_case({
+        "status": "awaiting_follow_up",
+        "diagnosis": {"crop": "Grape", "disease": "Black rot"},
+        "observation": {"observation_date": (date.today() - timedelta(days=2)).isoformat()},
+    })
+    monkeypatch.setattr(api, "reasoning_agent", lambda state: {
+        "status": "evidence_insufficient",
+        "reasoning_summary": {"summary": "No independently reviewed treatment evidence."},
+        "retrieved_evidence": [],
+    })
+    monkeypatch.setattr(api, "treatment_agent", lambda state: {
+        "status": "treatment_blocked",
+        "treatment_status": "treatment_blocked",
+        "treatment_plan": {
+            "status": "treatment_blocked",
+            "requires_expert_review": True,
+            "reason": "No independently authorized evidence is available.",
+            "source_count": 0,
+            "chemical_dosages_generated": False,
+        },
+    })
+
+    response = client.post(
+        f"/cases/{saved['id']}/feedback",
+        json={
+            "observed_on": (date.today() - timedelta(days=1)).isoformat(),
+            "reported_trend": "uncertain",
+            "notes": "Unable to tell whether symptoms are spreading.",
+        },
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["monitoring"]["status"] == "reassessment_required"
+    assert payload["feedback_reassessment"]["treatment_status"] == "treatment_blocked"
+    loaded = get_case(saved["id"])
+    assert loaded["feedback"][0]["reported_trend"] == "uncertain"
+    assert loaded["report"]["treatment"]["status"] == "treatment_blocked"
