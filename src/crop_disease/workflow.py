@@ -151,12 +151,14 @@ def run_dataset_vision_batch(root: str | Path | None = None, limit: int = MAX_DA
                 manifest_path.unlink(missing_ok=True)
     discovered_images = discover_dataset_images(root)
     processed_sources = list_processed_dataset_sources()
-    all_images = [
-        path for path in discovered_images
-        if os.path.normcase(os.path.abspath(str(path))) not in processed_sources
+    indexed_unprocessed = [
+        (index, path) for index, path in enumerate(discovered_images)
+        if index >= offset
+        and os.path.normcase(os.path.abspath(str(path))) not in processed_sources
     ]
-    total_images_available = len(all_images)
-    images = all_images[offset:offset + limit]
+    selected_images = indexed_unprocessed[:limit]
+    images = [path for _, path in selected_images]
+    total_images_available = len(discovered_images)
     bootstrap_result = None
     bootstrap_stage = "model_artifacts"
     if not all_images and not discovered_images and root is None:
@@ -172,12 +174,14 @@ def run_dataset_vision_batch(root: str | Path | None = None, limit: int = MAX_DA
             )
             discovered_images = discover_dataset_images(None)
             processed_sources = list_processed_dataset_sources()
-            all_images = [
-                path for path in discovered_images
-                if os.path.normcase(os.path.abspath(str(path))) not in processed_sources
+            indexed_unprocessed = [
+                (index, path) for index, path in enumerate(discovered_images)
+                if index >= offset
+                and os.path.normcase(os.path.abspath(str(path))) not in processed_sources
             ]
-            total_images_available = len(all_images)
-            images = all_images[offset:offset + limit]
+            selected_images = indexed_unprocessed[:limit]
+            images = [path for _, path in selected_images]
+            total_images_available = len(discovered_images)
         except Exception as exc:
             # Return actionable diagnostics without exposing configured URLs,
             # query strings, credentials, or signed image-download links.
@@ -244,6 +248,28 @@ def run_dataset_vision_batch(root: str | Path | None = None, limit: int = MAX_DA
         })
         del result, report, diagnosis, case
         gc.collect()
+    if memory_guard_triggered:
+        next_offset = (
+            selected_images[len(outcomes) - 1][0] + 1
+            if outcomes else offset
+        )
+    elif len(selected_images) < limit:
+        next_offset = len(discovered_images)
+    elif selected_images:
+        next_offset = selected_images[-1][0] + 1
+    else:
+        next_offset = len(discovered_images)
+    processed_this_batch = {
+        os.path.normcase(os.path.abspath(str(outcome["dataset_image"])))
+        for outcome in outcomes
+    }
+    has_more = any(
+        index >= next_offset
+        and os.path.normcase(os.path.abspath(str(path))) not in processed_sources
+        and os.path.normcase(os.path.abspath(str(path))) not in processed_this_batch
+        for index, path in enumerate(discovered_images)
+    )
+
     class_coverage: dict[str, int] = {}
     for outcome in outcomes:
         label = outcome.get("dataset_label")
@@ -259,8 +285,9 @@ def run_dataset_vision_batch(root: str | Path | None = None, limit: int = MAX_DA
         "limit": limit,
         "requested_limit": requested_limit,
         "offset": offset,
+        "next_offset": next_offset,
         "total_images_available": total_images_available,
-        "has_more": offset + len(outcomes) < total_images_available,
+        "has_more": has_more,
         "memory_guard_triggered": memory_guard_triggered,
         "memory_before": memory_before,
         "memory_after": memory_status(),
