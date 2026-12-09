@@ -6,6 +6,7 @@ crop/disease-specific treatment path.
 from __future__ import annotations
 
 import hashlib
+from functools import lru_cache
 import json
 import os
 import re
@@ -158,14 +159,96 @@ def load_documents(path: Path = DEFAULT_KNOWLEDGE_PATH) -> list[dict[str, Any]]:
     ]
 
 
-def load_context_documents(path: Path | None = None) -> list[dict[str, Any]]:
-    """Load PlantExpertVQA cards as a separate, non-authoritative context set.
+DEFAULT_IXR_PATH = Path(os.getenv("IXR_QA_PATH", "data/knowledge_base/ixr_crop_disease_qa.jsonl"))
+IXR_DATASET_URL = "https://huggingface.co/datasets/ixrbhii/crop-disease-qa"
 
-    These records may help phrase follow-up questions or identify candidate
-    symptoms, but must not be passed to retrieve_evidence or treatment approval.
+
+@lru_cache(maxsize=1)
+def _load_ixr_context_documents_cached(path_text: str) -> tuple[dict[str, Any], ...]:
+    """Load IXR's 9,076 Q&A records as context only; source documents are not bundled."""
+    path = Path(path_text)
+    if not path.is_file():
+        try:
+            from huggingface_hub import hf_hub_download
+            import shutil
+            from tempfile import NamedTemporaryFile
+
+            source = Path(hf_hub_download(
+                repo_id="ixrbhii/crop-disease-qa",
+                filename="data/qa.jsonl",
+                repo_type="dataset",
+            ))
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with source.open("rb") as src, NamedTemporaryFile(
+                dir=path.parent, prefix=".ixr-context-", delete=False
+            ) as tmp:
+                shutil.copyfileobj(src, tmp)
+                temporary = Path(tmp.name)
+            temporary.replace(path)
+        except Exception:
+            return ()
+
+    documents = []
+    try:
+        with path.open("r", encoding="utf-8") as handle:
+            for line in handle:
+                if not line.strip():
+                    continue
+                try:
+                    row = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if not isinstance(row, dict):
+                    continue
+                crop = row.get("crop")
+                disease = row.get("disease")
+                if not isinstance(crop, str) or not crop.strip() or not isinstance(disease, str) or not disease.strip():
+                    continue
+                question = str(row.get("question") or "").strip()
+                answer = str(row.get("answer") or "").strip()
+                details = [
+                    f"Question: {question}" if question else "",
+                    f"Answer: {answer}" if answer else "",
+                    f"Section: {row.get('section')}" if row.get("section") else "",
+                    f"Category: {row.get('category')}" if row.get("category") else "",
+                    f"Growth stage: {row.get('growth_stage')}" if row.get("growth_stage") else "",
+                    f"Keywords: {row.get('keywords')}" if row.get("keywords") else "",
+                ]
+                identifier = str(row.get("id") or hashlib.sha256(line.encode("utf-8")).hexdigest()[:16])
+                documents.append({
+                    "id": f"IXR-{identifier}",
+                    "title": f"{crop} — {disease}" + (f": {question[:120]}" if question else ""),
+                    "crop": crop,
+                    "disease": disease,
+                    "scope": "crop_disease",
+                    "content": "\\n".join(value for value in details if value),
+                    "publisher": "IXR Crop Disease Q&A dataset authors (source documents not bundled)",
+                    "url": IXR_DATASET_URL,
+                    "source_type": "dataset_context_qa",
+                    "region": "India (context only; local applicability not verified)",
+                    "review_status": "dataset_card_reviewed_source_documents_not_included",
+                    "treatment_authorization": False,
+                    "treatment_authorization_scope": "none",
+                    "dataset_source": "IXR-Crop-Disease-QA",
+                    "dataset_licence": "CC BY 4.0; attribute IXR (agritechixr)",
+                })
+    except OSError:
+        return ()
+    return tuple(documents)
+
+
+def load_context_documents(path: Path | None = None) -> list[dict[str, Any]]:
+    """Load PlantExpertVQA cards and IXR Q&A as separate, non-authoritative context.
+
+    Neither source document collection is allowed to authorize treatment.
+    IXR's original extension documents are not bundled, so its answers must be
+    independently corroborated against current regional agricultural guidance.
     """
     cards_path = path or Path(os.getenv("PLANTEXPERT_KB_PATH", str(DEFAULT_PLANTEXPERT_PATH)))
-    return load_plant_expert_cards(cards_path)
+    documents = load_plant_expert_cards(cards_path)
+    if path is None:
+        documents.extend(_load_ixr_context_documents_cached(str(DEFAULT_IXR_PATH)))
+    return documents
 
 
 def _document_text(document: dict[str, Any]) -> str:
