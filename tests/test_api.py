@@ -28,7 +28,7 @@ def test_workflow_status_uses_dataset_images_and_four_agents():
     assert payload["external_weather_api"] is True
     assert payload["manual_farmer_update_required"] is False
     assert payload["agents"] == ["vision", "reasoning", "treatment", "monitoring"]
-    assert payload["bounded_feedback"] is True
+    assert payload["bounded_feedback"] is False
 
 
 def test_old_image_upload_and_weather_alias_routes_are_removed():
@@ -49,7 +49,7 @@ def test_dataset_registry_contains_context_knowledge_sources():
     assert response.status_code == 200
     ids = {item["id"] for item in response.json()["datasets"]}
     assert {"plantvillage", "plantdoc", "eth_wheat_timeseries",
-            "ixr_crop_disease_qa", "plant_expert_vqa", "cabi_plantwiseplus"} <= ids
+            "ixr_crop_disease_qa", "plant_expert_vqa", "cabi_plantwiseplus", "nasa_power_daily_weather", "imd_winds_weather"} <= ids
 
 
 def test_dataset_image_endpoint_uses_configured_directory(monkeypatch, tmp_path):
