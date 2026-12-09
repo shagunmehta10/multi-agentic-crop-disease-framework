@@ -57,3 +57,20 @@ def test_farmer_feedback_is_saved_and_returned_with_its_case(monkeypatch, tmp_pa
     assert loaded["status"] == "reassessment_required"
     assert loaded["report"] == updated_report
     assert loaded["feedback"][0]["id"] == entry["id"]
+
+
+
+def test_processed_dataset_sources_are_detected_from_saved_reports(monkeypatch, tmp_path):
+    import os
+    from crop_disease.services.database import list_processed_dataset_sources
+
+    monkeypatch.setenv("CROP_DISEASE_DB_PATH", str(tmp_path / "dataset-sources.sqlite3"))
+    image_path = tmp_path / "images" / "Tomato" / "leaf.jpg"
+    image_path.parent.mkdir(parents=True)
+    image_path.write_bytes(b"dataset-image")
+    save_case({
+        "status": "saved",
+        "diagnosis": {"crop": "Tomato", "disease": "Early blight"},
+        "context": {"dataset_source": str(image_path)},
+    })
+    assert os.path.normcase(os.path.abspath(str(image_path))) in list_processed_dataset_sources()
