@@ -35,7 +35,7 @@ class FarmerFeedback(BaseModel):
 
 app = FastAPI(
     title="AgroMultiAgent",
-    description="Automated crop-disease analysis using dataset images, four agents and evidence retrieval.",
+    description="Automated crop-disease analysis using dataset images, evidence retrieval and treatment safety.",
     version=__version__,
 )
 app.add_middleware(
@@ -64,7 +64,7 @@ def api_root():
             "dataset_registry": "GET /datasets/registry",
             "dataset_images": "GET /datasets/images",
             "dataset_analysis": "POST /datasets/analyse",
-            "run_four_agents": "POST /workflow/run",
+            "run_three_agents": "POST /workflow/run",
             "case_history": "GET /cases",
             "weather_daily": "GET /weather/power/daily",
         },
