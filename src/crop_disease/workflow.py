@@ -316,7 +316,7 @@ def run_dataset_vision_batch(root: str | Path | None = None, limit: int = MAX_DA
             "The current MobileNetV2 model was trained on PlantVillage and is not validated for every crop or field condition.",
             "Model softmax scores are uncalibrated and are not disease probabilities.",
             "Severity segmentation is not implemented by this classifier.",
-            "Monitoring feedback requires a dated follow-up observation for the same case; batch processing alone cannot infer treatment response.",
+            "Automated weather monitoring requires verified field coordinates and a dated observation; dataset images without geolocation cannot be matched to field weather.",
             "Treatment remains blocked unless exact crop-disease evidence passes the independent safety gate.",
         ],
     }
