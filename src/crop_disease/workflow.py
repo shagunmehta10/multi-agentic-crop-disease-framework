@@ -161,7 +161,7 @@ def run_dataset_vision_batch(root: str | Path | None = None, limit: int = MAX_DA
     total_images_available = len(discovered_images)
     bootstrap_result = None
     bootstrap_stage = "model_artifacts"
-    if not all_images and not discovered_images and root is None:
+    if not discovered_images and root is None:
         try:
             _download_model_artifacts()
             bootstrap_stage = "PlantVillage_Hub_sample"
