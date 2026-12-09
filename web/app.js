@@ -25,6 +25,7 @@ const datasetStatus = (value) => ({
   source_portal_access_and_data_rights_unverified:"Access and permission need checking",
   source_portal_data_product_selection_required:"Official weather source · data selection needed",
   candidate_card_reviewed_source_documents_not_included:"Context only · original guides not included",
+  loaded_context_only_source_documents_not_included:"Loaded for context only · original guides not included",
   authoritative_retrieval_source_manual_ingestion_and_rights_review_required:"Trusted source library · guides need review",
   official_dataset_download_and_file_validation_required:"Official image set · files need checking",
   separate_context_loader_only_not_evidence:"Research context only · cannot approve treatment",
