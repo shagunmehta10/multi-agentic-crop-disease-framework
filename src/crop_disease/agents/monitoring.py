@@ -1,7 +1,7 @@
 """Monitoring status independent of manual farmer updates."""
 from __future__ import annotations
 from datetime import date
-from crop_disease.services.weather import disease_weather_indicators
+from crop_disease.services.weather import disease_weather_indicators, fetch_nasa_power_daily, WeatherDataError
 
 ALLOWED_TRENDS = {"improving", "stable", "worsening", "uncertain"}
 
@@ -11,6 +11,11 @@ def monitoring_agent(state):
         diagnosis = state.get("diagnosis") or {}
         latitude, longitude = state.get("latitude"), state.get("longitude")
         weather = state.get("weather_context")
+        if latitude is not None and longitude is not None and not weather:
+            try:
+                weather = fetch_nasa_power_daily(float(latitude), float(longitude))
+            except (WeatherDataError, ValueError):
+                weather = None
         if latitude is None or longitude is None:
             return {
                 "status": "monitoring_unavailable_missing_location",
@@ -29,7 +34,7 @@ def monitoring_agent(state):
                 "monitoring_status": "monitoring_weather_not_retrieved",
                 "monitoring": {
                     "mode": "autonomous_weather_context", "status": "monitoring_weather_not_retrieved",
-                    "message": "Verified coordinates exist, but no weather observations were supplied to this monitoring run.",
+                    "message": "Verified coordinates exist, but NASA POWER weather observations could not be retrieved for this run.",
                     "risk_score_generated": False,
                 },
                 "messages": ["Weather context is unavailable for this run; no disease progression claim was made."],
