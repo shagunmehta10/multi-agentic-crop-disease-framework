@@ -202,9 +202,14 @@ function renderCaseDetail(item) {
     '<label>Anything else? (optional)<textarea name="notes" rows="3" maxlength="1000" placeholder="Describe what you noticed"></textarea></label>' +
     '<button class="primary" type="submit">Save plant update</button><p class="helper">Updates are saved with this report. They are farmer-reported, not automatic image comparisons.</p></form><div id="feedback-result" aria-live="polite"></div></section>';
   const dateInput = $("#feedback-form input[name=observed_on]");
-  const latest = feedback.at(-1)?.observed_on;
-  if (latest) dateInput.min = latest;
-  else if (item.created_at) dateInput.min = item.created_at.slice(0,10);
+  const latest = feedback.reduce((maxDate, entry) =>
+    !maxDate || entry.observed_on > maxDate ? entry.observed_on : maxDate, "");
+  const baseline = latest || (item.report?.observation?.observation_date || item.created_at?.slice(0,10));
+  if (baseline) {
+    const firstAllowedDate = new Date(baseline + "T00:00:00Z");
+    firstAllowedDate.setUTCDate(firstAllowedDate.getUTCDate() + 1);
+    dateInput.min = firstAllowedDate.toISOString().slice(0,10);
+  }
   $("#feedback-form").addEventListener("submit", submitFeedback);
 }
 async function submitFeedback(event) {
