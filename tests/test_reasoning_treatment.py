@@ -10,6 +10,7 @@ def test_reasoning_does_not_treat_general_ipm_as_disease_specific(monkeypatch):
             "url": "https://example.org/ipm",
         }],
     )
+    monkeypatch.setattr("crop_disease.agents.reasoning.retrieve_context_documents", lambda *_args, **_kwargs: [])
     result = reasoning_agent({"diagnosis": {"crop": "Tomato", "disease": "Early blight"}})
     assert result["status"] == "evidence_insufficient"
     assert result["evidence_status"] == "disease_specific_evidence_missing"
@@ -62,8 +63,10 @@ def test_specific_reviewed_sources_still_require_expert_review():
             "id": "ICAR-123", "title": "Tomato early blight management",
             "scope": "crop_disease", "crop": "Tomato", "disease": "Early blight",
             "publisher": "ICAR", "url": "https://example.org/icar",
+            "region": "India",
             "treatment_authorization": True, "review_status": "reviewed_full_text",
         }],
+        "location": "Sohna, Haryana, India",
     })
     assert result["status"] == "treatment_requires_review"
     assert result["treatment_plan"]["requires_expert_review"] is True
@@ -80,6 +83,7 @@ def test_apple_black_rot_retrieves_reviewed_evidence_and_scoped_guidance(monkeyp
         "publisher": "National Institute of Plant Health Management (NIPHM), Government of India",
         "url": "https://niphm.gov.in/IPMPackages/Apple.pdf",
         "review_status": "reviewed_full_text",
+        "region": "India",
         "treatment_authorization": True,
         "treatment_authorization_scope": "cultural_guidance_only",
         "cultural_guidance": [
@@ -90,6 +94,7 @@ def test_apple_black_rot_retrieves_reviewed_evidence_and_scoped_guidance(monkeyp
         "crop_disease.agents.reasoning.retrieve_evidence",
         lambda crop, disease: reviewed,
     )
+    monkeypatch.setattr("crop_disease.agents.reasoning.retrieve_context_documents", lambda *_args, **_kwargs: [])
     state = reasoning_agent({
         "diagnosis": {"crop": "Apple", "disease": "Black rot"}
     })
@@ -98,6 +103,7 @@ def test_apple_black_rot_retrieves_reviewed_evidence_and_scoped_guidance(monkeyp
         "diagnosis": {"crop": "Apple", "disease": "Black rot"},
         "evidence_status": state["evidence_status"],
         "retrieved_evidence": state["retrieved_evidence"],
+        "location": "Sohna, Haryana, India",
     })
     assert treatment["status"] == "treatment_requires_review"
     assert treatment["treatment_plan"]["draft"]["type"] == "cultural_guidance_only"
@@ -108,6 +114,7 @@ def test_apple_black_rot_does_not_unlock_unverified_chemical_recommendations():
     result = treatment_agent({
         "diagnosis": {"crop": "Apple", "disease": "Black rot"},
         "evidence_status": "disease_specific_evidence_available",
+        "location": "Sohna, Haryana, India",
         "retrieved_evidence": [{
             "id": "NIPHM-APPLE-BLACK-ROT-2014",
             "title": "AESA Based IPM Package for Apple",
@@ -117,6 +124,7 @@ def test_apple_black_rot_does_not_unlock_unverified_chemical_recommendations():
             "publisher": "NIPHM",
             "url": "https://niphm.gov.in/IPMPackages/Apple.pdf",
             "review_status": "reviewed_full_text",
+            "region": "India",
             "treatment_authorization": True,
             "treatment_authorization_scope": "cultural_guidance_only",
             "cultural_guidance": ["Avoid unnecessary mechanical injury."],
@@ -143,6 +151,7 @@ def test_reasoning_reports_reviewed_exact_match_even_when_treatment_is_not_autho
         "crop_disease.agents.reasoning.retrieve_evidence",
         lambda crop, disease, top_k=5: [source],
     )
+    monkeypatch.setattr("crop_disease.agents.reasoning.retrieve_context_documents", lambda *_args, **_kwargs: [])
     result = reasoning_agent({"diagnosis": {"crop": "Apple", "disease": "Apple scab"}})
     assert result["status"] == "reasoning_complete"
     assert result["evidence_status"] == "disease_specific_evidence_available"
