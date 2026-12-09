@@ -253,7 +253,7 @@ function renderCaseDetail(item) {
     '<div class="detail-grid"><article class="info-tile"><small>Information found</small><b>' +
     exactSourceCount + ' related reference(s)</b></article><article class="info-tile"><small>Read in full</small><b>' +
     reviewedSourceCount + ' checked guide(s)</b></article><article class="info-tile"><small>Treatment safety</small><b>' +
-    escapeHTML(trendLabel(treatment.status || "not checked")) + '</b></article></div>' +
+    escapeHTML(trendLabel(treatment.status || treatment.treatment_status || treatment.plan?.status || (treatment.reason ? "treatment_blocked" : "not checked")) ) + '</b></article></div>' +
     '<p class="helper">Background cards: ' + contextCardCount + ' · Approved care sources: ' + authorisedSourceCount +
     '. Finding information does not mean treatment is approved.</p>' +
     '<section class="report-section"><h3>What the computer found</h3><p>' +
