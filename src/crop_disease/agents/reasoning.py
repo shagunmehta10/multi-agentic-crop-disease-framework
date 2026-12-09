@@ -1,7 +1,7 @@
 """Reasoning agent: combine diagnosis, explicit context and traceable evidence."""
 from __future__ import annotations
 
-from crop_disease.services.retrieval import retrieve_evidence
+from crop_disease.services.retrieval import load_context_documents, retrieve_evidence
 from crop_disease.state import CropWorkflowState
 
 
@@ -56,6 +56,10 @@ def reasoning_agent(state: CropWorkflowState) -> CropWorkflowState:
         }
 
     evidence = retrieve_evidence(crop, disease)
+    # PlantExpertVQA's compact knowledge cards are a separate context lane.
+    # They can enrich symptom comparison, but their records never enter the
+    # authoritative evidence corpus or treatment authorization gate.
+    context_documents = load_context_documents()
     exact_match = [
         item for item in evidence
         if item.get("scope") == "crop_disease"
@@ -72,7 +76,7 @@ def reasoning_agent(state: CropWorkflowState) -> CropWorkflowState:
     ]
     general = [item for item in evidence if item.get("scope") == "general"]
     context_cards = [
-        item for item in evidence
+        item for item in context_documents
         if item.get("dataset_source") == "PlantExpertVQA"
         and str(item.get("crop", "")).strip().casefold() == str(crop).strip().casefold()
         and str(item.get("disease", "")).strip().casefold() == str(disease).strip().casefold()
