@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f7f8f3">
-<meta name="description" content="A simple crop health workspace for reviewing crop reports and recording farmer observations.">
+<meta name="description" content="A simple crop health research workspace for reviewing crop reports and trusted agricultural information.">
 <title>AgroMind | Crop care workspace</title>
 <link rel="stylesheet" href="/styles.css">
 </head>
@@ -54,13 +54,13 @@
   <p class="notice">Important: AgroMind is a research prototype. A model prediction is not a confirmed diagnosis. Ask a local agriculture officer or plant expert before taking treatment action.</p>
 </section>
 <section id="reports" class="view hidden">
-  <div class="section-title"><div><span class="eyebrow">YOUR SAVED RECORDS</span><h2>Crop reports <span class="count" id="report-count">0</span></h2><p>All saved reports are listed here, including reports from earlier runs. </p></div><button class="secondary" id="reload-reports">Refresh reports</button></div>
+  <div class="section-title"><div><span class="eyebrow">YOUR SAVED RECORDS</span><h2>Crop reports <span class="count" id="report-count">0</span></h2><p>All saved report records are listed, including repeated image results from earlier runs. The total is not a count of unique plants. </p></div><button class="secondary" id="reload-reports">Refresh reports</button></div>
   <div class="report-layout">
     <div class="report-browser">
       <label class="search-label" for="report-search">Find a crop report</label>
       <input id="report-search" type="search" placeholder="Search crop, disease or report ID">
       <label class="search-label" for="report-filter">Show</label>
-      <select id="report-filter"><option value="all">All reports</option><option value="needs-update">Monitoring unavailable</option><option value="review">Needs expert review</option><option value="healthy">Healthy-class predictions</option></select>
+      <select id="report-filter"><option value="all">All reports</option><option value="review">Needs expert review</option><option value="healthy">Healthy-class predictions</option></select>
       <div id="reports-list" class="case-list" aria-live="polite">Loading reports…</div>
     </div>
     <div id="report-detail" class="report-detail"><div class="empty">Choose a crop report to see its details and see its monitoring status.</div></div>
@@ -70,7 +70,7 @@
   <div class="section-title"><div><span class="eyebrow">DATASET CHECK</span><h2>Check all available images</h2><p>AgroMind works through the approved image folder in small batches so the service stays stable.</p></div></div>
   <div class="panel">
     <div class="folder-row"><span class="folder-icon">▧</span><div><b>Approved image folder</b><small>data/image_datasets/</small></div></div>
-    <p class="helper">No photo upload is needed here. The Vision Agent reads the images already stored by the project. The other agents check agricultural references, treatment safety and monitoring status.</p>
+    <p class="helper">No photo upload is needed here. The Vision Agent reads the images already stored by the project. The other agents check agricultural references and treatment safety. Automatic monitoring is planned for a later phase.</p>
     <button class="primary large" id="run-analysis">Check all available images</button>
     <p id="run-status" class="helper" role="status">The system will process images in safe batches and add each result to Crop reports.</p>
     <div id="analysis-result" class="result hidden" aria-live="polite"></div>
