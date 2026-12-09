@@ -25,14 +25,23 @@ def test_workflow_status_uses_dataset_images_and_four_agents():
     assert response.status_code == 200
     payload = response.json()
     assert payload["image_upload_required"] is False
-    assert payload["external_weather_api"] is False
+    assert payload["external_weather_api"] is True
+    assert payload["manual_farmer_update_required"] is False
     assert payload["agents"] == ["vision", "reasoning", "treatment", "monitoring"]
     assert payload["bounded_feedback"] is True
 
 
-def test_old_image_upload_and_nasa_weather_routes_are_removed():
+def test_old_image_upload_and_weather_alias_routes_are_removed():
     assert client.post("/diagnose").status_code == 404
     assert client.get("/weather/daily").status_code == 404
+
+def test_weather_endpoint_validates_coordinates_and_calls_source(monkeypatch):
+    import crop_disease.api as api
+    monkeypatch.setattr(api, "fetch_nasa_power_daily", lambda lat, lon, start=None, end=None: {"status":"available","latest_observation_date":"2026-12-07","requested_location":{"latitude":lat,"longitude":lon},"observations":[]})
+    response=client.get("/weather/power/daily?latitude=30.7&longitude=76.8")
+    assert response.status_code==200
+    assert response.json()["requested_location"]["latitude"]==30.7
+    assert client.get("/weather/power/daily?latitude=91&longitude=0").status_code==422
 
 
 def test_dataset_registry_contains_context_knowledge_sources():
