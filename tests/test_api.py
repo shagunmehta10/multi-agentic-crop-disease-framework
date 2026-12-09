@@ -141,3 +141,30 @@ def test_farmer_feedback_is_saved_and_worsening_triggers_bounded_recheck(monkeyp
     assert loaded["report"]["feedback_reassessment"]["reasoning_status"] in {
         "reasoning_complete", "evidence_insufficient"
     }
+
+
+
+def test_workflow_status_counts_new_and_previously_processed_images(monkeypatch, tmp_path):
+    import os
+    import crop_disease.api as api
+
+    processed_image = tmp_path / "processed.jpg"
+    new_image = tmp_path / "new.jpg"
+    processed_image.write_bytes(b"image")
+    new_image.write_bytes(b"image")
+    monkeypatch.setattr(api, "DEFAULT_IMAGE_DATASET_DIR", tmp_path)
+    monkeypatch.setattr(api, "inspect_dataset_directory", lambda: {
+        "directory": str(tmp_path), "total_files": 2
+    })
+    monkeypatch.setattr(api, "discover_dataset_images", lambda: [processed_image, new_image])
+    monkeypatch.setattr(
+        api, "list_processed_dataset_sources",
+        lambda: {os.path.normcase(os.path.abspath(str(processed_image)))},
+    )
+
+    response = client.get("/workflow/status")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["dataset_images_available"] == 2
+    assert payload["dataset_new_images_available"] == 1
+    assert payload["dataset_processed_images"] == 1
