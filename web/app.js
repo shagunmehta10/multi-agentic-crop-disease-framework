@@ -10,6 +10,27 @@ const escapeHTML = (value) => String(value ?? "—").replace(/[&<>"']/g, (char) 
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
 }[char]));
 const label = (value) => String(value || "Not available").replaceAll("_", " ");
+const evidenceLabel = (value) => ({
+  disease_specific_evidence_missing:"No matching trusted guide yet",
+  disease_specific_evidence_available:"Matching crop and disease guides found",
+  not_applicable_healthy_prediction:"No disease guide needed for this healthy-class result"
+}[value] || label(value));
+const datasetStatus = (value) => ({
+  used_for_existing_baseline:"Used for the existing image model",
+  candidate_data_download_and_mapping_review_required:"Not added yet · needs checking",
+  candidate_download_and_provenance_audit_required:"Not added yet · source check needed",
+  high_priority_candidate_unverified:"Not trusted yet · files need checking",
+  source_portal_not_a_single_dataset:"Information portal · choose a dataset",
+  knowledge_source_not_training_dataset:"Official agriculture information",
+  source_portal_access_and_data_rights_unverified:"Access and permission need checking",
+  source_portal_data_product_selection_required:"Official weather source · data selection needed",
+  candidate_card_reviewed_source_documents_not_included:"Context only · original guides not included",
+  authoritative_retrieval_source_manual_ingestion_and_rights_review_required:"Trusted source library · guides need review",
+  official_dataset_download_and_file_validation_required:"Official image set · files need checking",
+  separate_context_loader_only_not_evidence:"Research context only · cannot approve treatment",
+  integrated_api_source:"Connected data source",
+  official_source_access_integration_pending:"Official source · connection pending"
+}[value] || label(value));
 const prettyDate = (value) => {
   if (!value) return "Date not recorded";
   const date = new Date(value);
@@ -69,11 +90,11 @@ function renderDataset(dataset) {
   const tags = (dataset.modalities || []).map(item => '<span class="tag">' + escapeHTML(label(item)) + "</span>").join("");
   const link = /^https?:\/\//i.test(dataset.url || "") ? '<a href="' + escapeHTML(dataset.url) + '" target="_blank" rel="noopener noreferrer">Open source</a>' : "";
   return '<article class="record"><div><strong>' + escapeHTML(dataset.name) + '</strong><small>' +
-    escapeHTML(dataset.publisher || "Publisher not confirmed") + '</small><p>' + escapeHTML(roles.join(" · ")) +
+    escapeHTML(dataset.publisher || "Publisher not confirmed") + '</small><p>' + escapeHTML(roles.map(label).join(" · ")) +
     '</p><div class="tags">' + tags + '</div><small>Coverage: ' +
     escapeHTML(dataset.coverage?.reported_crops ?? "Not verified") + ' crops · ' +
     escapeHTML(dataset.coverage?.reported_classes ?? "—") + ' classes</small><br>' + link +
-    '</div><span class="status">' + escapeHTML(label(dataset.status)) + "</span></article>";
+    '</div><span class="status">' + escapeHTML(datasetStatus(dataset.status)) + "</span></article>";
 }
 async function loadRegistry() {
   const node = $("#dataset-list");
@@ -181,30 +202,34 @@ function renderCaseDetail(item) {
     '</a><small>' + escapeHTML(source.publisher || "Publisher not listed") + ' · ' +
     escapeHTML(label(source.review_status)) + ' · Treatment permission: ' +
     (source.treatment_authorized_by_record ? "Yes" : "No") + '</small></li>').join("") :
-    '<li>No matching reference is attached to this report yet.</li>';
+    '<li>No trusted guide for this crop and disease is linked yet.</li>';
   const historyHTML = feedback.length ? feedback.map(entry =>
     '<li><b>' + escapeHTML(prettyDate(entry.observed_on)) + ' — ' + escapeHTML(trendLabel(entry.reported_trend)) +
     '</b><span>' + escapeHTML(entry.notes || "No extra notes") + '</span></li>').join("") :
     '<li>No farmer updates have been saved for this case.</li>';
   const isHealthy = String(diagnosis.disease || "").toLowerCase().includes("healthy");
-  const treatmentText = isHealthy ? "No treatment is indicated by this healthy-class prediction." :
-    (treatment.reason || (treatment.status === "treatment_blocked" ? "Treatment is blocked until a verified source is approved." : "Follow local agricultural expert advice."));
+  const treatmentReason = String(treatment.reason || "");
+  const treatmentText = isHealthy ? "The computer did not find a disease in this image. No treatment is suggested." :
+    treatmentReason.includes("farm location is missing") ? "A guide was found, but the farm location is needed to check whether it applies here." :
+    treatmentReason.includes("different region") ? "The available guide is for a different area. Ask a local agriculture officer." :
+    treatmentReason.includes("No verified source") ? "We could not find a trusted guide for this crop and disease. No treatment is suggested." :
+    (treatmentReason || "Ask a local agriculture officer before treating the crop.");
   detail.innerHTML = '<div class="detail-head"><div><span class="eyebrow">CROP REPORT</span><h2>' +
     escapeHTML([diagnosis.crop || item.crop, diagnosis.disease || item.disease].filter(Boolean).join(" · ")) +
     '</h2><p>Report created ' + escapeHTML(prettyDate(item.created_at)) + '</p></div><span class="status">' +
     escapeHTML(trendLabel(item.status)) + '</span></div>' +
-    '<div class="detail-grid"><article class="info-tile"><small>Evidence check</small><b>' + escapeHTML(label(evidence.status)) +
+    '<div class="detail-grid"><article class="info-tile"><small>Trusted information</small><b>' + escapeHTML(evidenceLabel(evidence.status)) +
     '</b></article><article class="info-tile"><small>Treatment safety</small><b>' +
     escapeHTML(trendLabel(treatment.status || "not checked")) + '</b></article><article class="info-tile"><small>Previous updates</small><b>' +
     feedback.length + '</b></article></div>' +
-    '<section class="report-section"><h3>What AgroMind found</h3><p>' +
+    '<section class="report-section"><h3>What the computer found</h3><p>' +
     escapeHTML(diagnosis.interpretation || "This is a research model prediction, not a confirmed diagnosis.") +
-    '</p><p class="helper">Model score: ' + escapeHTML(diagnosis.confidence ?? "Not available") +
-    ' · This score is not a disease probability.</p></section>' +
-    '<section class="report-section"><h3>Evidence and references</h3><ul class="source-list">' + sourceHTML + '</ul></section>' +
-    '<section class="report-section"><h3>Treatment safety</h3><p>' + escapeHTML(treatmentText) +
+    '</p><p class="helper">Computer score: ' + escapeHTML(diagnosis.confidence ?? "Not available") +
+    ' · This is not the chance that the plant has this disease.</p></section>' +
+    '<section class="report-section"><h3>Information used for this result</h3><ul class="source-list">' + sourceHTML + '</ul></section>' +
+    '<section class="report-section"><h3>Treatment check</h3><p>' + escapeHTML(treatmentText) +
     '</p><p class="helper">AgroMind does not issue pesticide doses or spray schedules. Ask a local agriculture officer before acting.</p></section>' +
-    '<section class="report-section"><h3>Monitoring</h3><p><b>Planned for a later phase</b></p>' +
+    '<section class="report-section"><h3>Automatic follow-up</h3><p><b>Planned for a later phase</b></p>' +
     '<p>AgroMind is currently completing crop identification, evidence checking and treatment safety. Automatic monitoring is not running yet.</p></section>';
 }
 function renderRunSummary(results, total, offset, status) {
