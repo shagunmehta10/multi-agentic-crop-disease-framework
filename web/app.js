@@ -87,15 +87,21 @@ async function loadRegistry() {
 async function loadOverview() {
   try {
     const [workflow, catalog, cases] = await Promise.all([
-      request("/workflow/status"), request("/datasets"), request("/cases?limit=100&offset=0")
+      request("/workflow/status"), request("/datasets"), request("/cases?limit=100&offset=0"), request("/datasets/registry")
     ]);
     const evidence = workflow.evidence_metrics || {};
+    const datasets = registry.datasets || [];
+    const coverage = (id) => datasets.find(item => item.id === id)?.coverage || {};
     $("#file-count").textContent = evidence.catalogued_data_sources ?? 0;
     $("#usable-count").textContent = workflow.dataset_images_available ?? 0;
     $("#case-count").textContent = cases.items?.length ?? 0;
     $("#evidence-count").textContent = evidence.installed_crop_disease_references ?? 0;
     $("#reviewed-count").textContent = evidence.full_text_reviewed_references ?? 0;
     $("#treatment-source-count").textContent = evidence.sources_with_treatment_scope ?? 0;
+    $("#plantvillage-image-count").textContent = Number(coverage("plantvillage").reported_images || 0).toLocaleString();
+    $("#plantdoc-image-count").textContent = Number(coverage("plantdoc").reported_images || 0).toLocaleString();
+    $("#ixr-record-count").textContent = Number(coverage("ixr_crop_disease_qa").reported_records || 0).toLocaleString();
+    $("#plant-expert-qa-count").textContent = Number(coverage("plant_expert_vqa").reported_qa_pairs || 0).toLocaleString();
     $("#api-status").textContent = "Service connected";
     $("#api-status").className = "online";
   } catch (error) {
