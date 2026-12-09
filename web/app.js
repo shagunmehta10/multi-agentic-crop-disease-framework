@@ -207,31 +207,6 @@ function renderCaseDetail(item) {
     '<section class="report-section"><h3>Monitoring</h3><p><b>Planned for a later phase</b></p>' +
     '<p>AgroMind is currently completing crop identification, evidence checking and treatment safety. Automatic monitoring is not running yet.</p></section>';
 }
-async function submitFeedback(event) {
-  event.preventDefault();
-  const form = event.currentTarget;
-  const button = form.querySelector("button");
-  const result = $("#feedback-result");
-  button.disabled = true;
-  button.textContent = "Saving update…";
-  const payload = Object.fromEntries(new FormData(form).entries());
-  try {
-    const saved = await request("/cases/" + encodeURIComponent(form.dataset.caseId) + "/feedback", {
-      method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(payload)
-    });
-    result.innerHTML = '<p class="success">Your update has been saved to this crop report.</p>' +
-      (saved.feedback_reassessment ? '<p class="helper">' + escapeHTML(saved.feedback_reassessment.message) + '</p>' : "");
-    await loadAllCases();
-    await openCase(form.dataset.caseId);
-    await loadOverview();
-  } catch (error) {
-    result.innerHTML = '<p class="error">' + escapeHTML(error.message) + "</p>";
-  } finally {
-    button.disabled = false;
-    button.textContent = "Save plant update";
-  }
-}
-
 function renderRunSummary(results, total, offset, status) {
   const node = $("#analysis-result");
   const statusMessage = status === "already_processed"
@@ -245,8 +220,7 @@ function renderRunSummary(results, total, offset, status) {
     return '<article class="run-card"><b>' + escapeHTML([diagnosis.crop, diagnosis.disease].filter(Boolean).join(" · ") || "Prediction needs review") +
       '</b><small>Case ' + escapeHTML(item.case_id) + '</small><div class="tags"><span class="tag">Evidence: ' +
       escapeHTML(label(item.evidence_status)) + '</span><span class="tag">Treatment: ' +
-      escapeHTML(trendLabel(item.treatment_status)) + '</span><span class="tag">Monitoring: ' +
-      escapeHTML(trendLabel(item.monitoring_status)) + '</span></div>' +
+      escapeHTML(trendLabel(item.treatment_status)) + '</span></div>' +
       '<p>' + safeSources.length + ' matching reference(s) found. Open the report to read the details.</p>' +
       '<button class="text-button" data-open-case="' + escapeHTML(item.case_id) + '">Open crop report</button></article>';
   }).join("");
