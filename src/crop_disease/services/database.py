@@ -112,6 +112,27 @@ def init_database() -> None:
         )
 
 
+
+def list_processed_dataset_sources() -> set[str]:
+    """Return dataset image paths already represented by saved case reports."""
+    init_database()
+    with _connect() as connection:
+        rows = connection.execute("SELECT report_json FROM diagnosis_cases").fetchall()
+    processed: set[str] = set()
+    for row in rows:
+        report = row["report_json"]
+        if isinstance(report, str):
+            try:
+                report = json.loads(report)
+            except json.JSONDecodeError:
+                continue
+        context = report.get("context") if isinstance(report, dict) else None
+        source = context.get("dataset_source") if isinstance(context, dict) else None
+        if isinstance(source, str) and source.strip():
+            processed.add(os.path.normcase(os.path.abspath(source.strip())))
+    return processed
+
+
 def save_case(report: dict[str, Any], *, crop: str | None = None,
               location: str | None = None) -> dict[str, Any]:
     init_database()
