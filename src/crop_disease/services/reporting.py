@@ -146,6 +146,11 @@ def build_case_report(state: dict[str, Any]) -> dict[str, Any]:
         "observation": observation,
         "image_quality": image_quality,
         "monitoring_plan": monitoring_plan,
+        "monitoring": state.get("monitoring") or {
+            "status": state.get("monitoring_status", "not_evaluated"),
+            "mode": "autonomous_weather_context",
+            "risk_score_generated": False,
+        },
         "status": state.get("status", "unknown"),
         "diagnosis": diagnosis_report,
         "reasoning": state.get("reasoning_summary"),
