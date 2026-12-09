@@ -162,8 +162,11 @@ def submit_case_feedback(case_id: str, feedback: FarmerFeedback):
     if case is None:
         raise HTTPException(status_code=404, detail="Case not found.")
     previous = list_case_feedback(case_id)
-    if previous and feedback.observed_on.isoformat() <= previous[-1]["observed_on"]:
-        raise HTTPException(status_code=422, detail="The new observation date must be later than the previous feedback date.")
+    latest_feedback_date = max(
+        (item["observed_on"] for item in previous), default=None
+    )
+    if latest_feedback_date and feedback.observed_on.isoformat() <= latest_feedback_date:
+        raise HTTPException(status_code=422, detail="The new observation date must be later than every previous feedback date.")
     report = case.get("report") or {}
     diagnosis = report.get("diagnosis") or {}
     if not diagnosis.get("crop") or not diagnosis.get("disease"):
