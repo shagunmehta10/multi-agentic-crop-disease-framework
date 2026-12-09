@@ -27,7 +27,7 @@ const datasetPurpose = (dataset) => ({
   ixr_crop_disease_qa:"Crop and disease questions for background help only",
   cabi_plantwiseplus:"Crop care guides · each guide needs review",
   icar_iasri_rice_maize_images:"Indian field photos of rice and maize",
-  plant_expert_vqa:"Expert-reviewed crop disease questions · background help only",
+  plant_expert_vqa:"203 expert-reviewed disease cards for background help only",
   nasa_power_daily_weather:"Weather records · not used by the treatment check",
   imd_winds_weather:"India weather records · connection pending"
 }[dataset.id] || (Array.isArray(dataset.role) ? dataset.role.map(label).join(" · ") : "Agriculture information source"));
@@ -140,6 +140,7 @@ async function loadOverview() {
     $("#plantdoc-image-count").textContent = Number(coverage("plantdoc").reported_images || 0).toLocaleString();
     $("#ixr-record-count").textContent = Number(coverage("ixr_crop_disease_qa").reported_records || 0).toLocaleString();
     $("#plant-expert-qa-count").textContent = Number(coverage("plant_expert_vqa").reported_qa_pairs || 0).toLocaleString();
+    $("#plant-expert-card-count").textContent = Number(coverage("plant_expert_vqa").knowledge_base_cards || 0).toLocaleString();
     $("#api-status").textContent = "Service connected";
     $("#api-status").className = "online";
   } catch (error) {
