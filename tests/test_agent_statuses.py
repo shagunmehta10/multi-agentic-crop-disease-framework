@@ -4,8 +4,8 @@ from crop_disease.agents.treatment import treatment_agent
 
 def test_monitoring_reports_its_own_status_without_follow_up():
     result = monitoring_agent({})
-    assert result["status"] == "awaiting_follow_up"
-    assert result["monitoring_status"] == "awaiting_follow_up"
+    assert result["status"] == "monitoring_unavailable_missing_location"
+    assert result["monitoring_status"] == "monitoring_unavailable_missing_location"
 
 
 def test_monitoring_reports_invalid_follow_up_status():
