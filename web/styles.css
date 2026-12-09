@@ -2,3 +2,16 @@
 @media(max-width:1050px){.sidebar{width:210px}main{margin-left:210px;padding:25px 22px}.report-layout{grid-template-columns:1fr}.case-list{max-height:340px}.report-detail{min-height:240px}}
 @media(max-width:700px){.sidebar{position:sticky;top:0;width:auto;padding:10px 12px;border-right:0;border-bottom:1px solid #e5e9df}.brand{font-size:17px}.brand-mark{width:32px;height:32px}.sidebar nav{display:flex;gap:4px;margin-top:10px;overflow-x:auto;padding-bottom:2px}.nav{flex:0 0 auto;gap:7px;padding:10px 11px;font-size:12px;white-space:nowrap}.nav span{font-size:16px;width:auto}.side-note{display:none}main{margin:0;padding:18px 13px}.welcome{padding:22px}.welcome-illustration{flex-basis:76px;width:76px;height:76px;font-size:42px}.welcome h2{font-size:27px}.welcome p{font-size:13px}.stats{grid-template-columns:1fr}.stats article{min-height:0;padding:16px}.stat-icon{float:right}.steps{grid-template-columns:1fr}.section-title{align-items:start;flex-direction:column}.section-title>.secondary{align-self:stretch}.report-layout{grid-template-columns:minmax(0,1fr)}.report-browser,.report-detail{padding:12px}.detail-grid{grid-template-columns:1fr 1fr 1fr}.detail-head{flex-direction:column}.detail-head h2{font-size:18px}.record{align-items:flex-start}.run-card{padding:13px}header h1{font-size:21px}footer{font-size:8px}}
 @media(max-width:380px){.nav{padding:9px;font-size:11px}.welcome-illustration{display:none}.detail-grid{grid-template-columns:1fr}.welcome-actions>*{width:100%}}
+
+
+/* Large, readable dashboard numbers */
+.stats{grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
+.stats article{min-height:148px;padding:20px}
+.stats article small{font-size:13px;line-height:1.45}
+.stats article strong{display:block;font-size:clamp(34px,4vw,48px);line-height:1.05;letter-spacing:-1.5px;margin:13px 0 8px;color:#294d34}
+.stats article>span:last-child{font-size:12px;line-height:1.5}
+.info-tile b{font-size:15px;line-height:1.45}
+.report-section h3{font-size:17px}
+.report-section p{font-size:14px;line-height:1.75}
+@media(max-width:700px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stats article{min-height:132px;padding:15px}.stats article strong{font-size:36px}}
+@media(max-width:420px){.stats{grid-template-columns:1fr}.stats article{min-height:0}}
