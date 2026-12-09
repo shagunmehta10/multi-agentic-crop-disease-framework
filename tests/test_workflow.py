@@ -52,3 +52,55 @@ def test_dataset_batch_offset_selects_next_images_without_repeating(tmp_path, mo
     assert result["offset"] == 1
     assert result["total_images_available"] == 3
     assert result["has_more"] is True
+
+
+
+def test_dataset_batch_skips_previously_processed_image_without_skipping_next_image(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    import os
+    import crop_disease.workflow as workflow_module
+
+    paths = []
+    for name in ("already-processed.jpg", "new-image.jpg", "later-image.jpg"):
+        path = tmp_path / name
+        path.write_bytes(b"image")
+        paths.append(path)
+    processed = {os.path.normcase(os.path.abspath(str(paths[0])))}
+    monkeypatch.setattr(workflow_module, "discover_dataset_images", lambda root=None, limit=100000: paths)
+    monkeypatch.setattr(workflow_module, "list_processed_dataset_sources", lambda: processed)
+    monkeypatch.setattr(workflow_module, "memory_status", lambda: {"available_mb": 100})
+    monkeypatch.setattr(workflow_module, "memory_budget_exceeded", lambda: False)
+    monkeypatch.setattr(workflow_module, "save_case", lambda report, crop=None, location=None: {"id": "case-new"})
+    monkeypatch.setattr(workflow_module, "workflow", SimpleNamespace(invoke=lambda state: {
+        "case_report": {"evidence": {"sources": []}, "treatment": {}},
+        "diagnosis": {"crop": "Tomato", "disease": "healthy"},
+        "status": "treatment_not_indicated",
+        "evidence_status": "not_applicable_healthy_prediction",
+        "treatment_status": "not_indicated",
+        "monitoring_status": "awaiting_follow_up",
+        "messages": [],
+    }))
+
+    result = workflow_module.run_dataset_vision_batch(root=tmp_path, limit=1, offset=0)
+    assert result["images_processed"] == 1
+    assert result["results"][0]["dataset_image"] == str(paths[1])
+    assert result["next_offset"] == 2
+    assert result["total_images_available"] == 3
+    assert result["has_more"] is True
+
+
+def test_dataset_batch_reports_no_more_images_when_all_sources_are_processed(tmp_path, monkeypatch):
+    import os
+    import crop_disease.workflow as workflow_module
+
+    path = tmp_path / "already-processed.jpg"
+    path.write_bytes(b"image")
+    monkeypatch.setattr(workflow_module, "discover_dataset_images", lambda root=None, limit=100000: [path])
+    monkeypatch.setattr(
+        workflow_module, "list_processed_dataset_sources",
+        lambda: {os.path.normcase(os.path.abspath(str(path)))},
+    )
+    result = workflow_module.run_dataset_vision_batch(root=tmp_path, limit=1, offset=0)
+    assert result["images_processed"] == 0
+    assert result["next_offset"] == 1
+    assert result["has_more"] is False
