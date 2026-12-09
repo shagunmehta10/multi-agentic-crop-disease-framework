@@ -1,5 +1,6 @@
 """FastAPI endpoints for automated dataset-driven multi-agent crop intelligence."""
 import json
+import os
 from pathlib import Path
 from threading import Lock
 
@@ -13,6 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from crop_disease import __version__
 from crop_disease.services.database import (
     get_case, list_cases, save_case_feedback, list_case_feedback, update_case_report,
+    list_processed_dataset_sources,
 )
 from crop_disease.services.runtime_memory import memory_status
 from crop_disease.services.dataset_catalog import inspect_dataset_directory, analyse_datasets
@@ -82,6 +84,11 @@ def system_memory():
 def workflow_status():
     catalog = inspect_dataset_directory()
     images = discover_dataset_images()
+    processed_sources = list_processed_dataset_sources()
+    processed_count = sum(
+        os.path.normcase(os.path.abspath(str(path))) in processed_sources
+        for path in images
+    )
     return {
         "mode": "automated_dataset_multi_agent",
         "image_upload_required": False,
@@ -90,6 +97,8 @@ def workflow_status():
         "dataset_files": catalog["total_files"],
         "dataset_image_directory": str(DEFAULT_IMAGE_DATASET_DIR),
         "dataset_images_available": len(images),
+        "dataset_new_images_available": max(0, len(images) - processed_count),
+        "dataset_processed_images": processed_count,
         "agents": ["vision", "reasoning", "treatment", "monitoring"],
         "shared_context": True,
         "bounded_feedback": True,
