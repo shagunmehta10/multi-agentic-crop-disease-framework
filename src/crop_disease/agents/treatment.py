@@ -16,8 +16,9 @@ def _region_matches(source_region: str, location: str | None) -> bool:
     if not location:
         return False
     place = " ".join(str(location).casefold().replace(":", " ").replace(",", " ").split())
-    region_terms = [part for part in region.split() if part not in {"india", "state", "region"}]
-    return bool(region_terms) and all(term in place for term in region_terms) or region == place
+    region_terms = region.split()
+    place_terms = place.split()
+    return bool(region_terms) and all(term in place_terms for term in region_terms)
 
 
 def treatment_agent(state: CropWorkflowState) -> CropWorkflowState:
