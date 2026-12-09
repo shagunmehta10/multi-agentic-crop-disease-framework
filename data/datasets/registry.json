@@ -226,8 +226,8 @@
       "weather": false,
       "time_series": false,
       "licence": "CC BY 4.0 (dataset card; attribution required)",
-      "status": "candidate_card_reviewed_source_documents_not_included",
-      "validation_note": "Dataset card reports 9,076 QA records across 42 crops. The detailed 8,844 records were authored from published extension material, but original source documents are not bundled. Use for retrieval/context only after record-level quality review; independently corroborate treatment claims with current official regional guidance. 26 crops have symptom descriptions only."
+      "status": "loaded_context_only_source_documents_not_included",
+      "validation_note": "Loaded on demand as a separate context-only retrieval pool. Dataset card reports 9,076 QA records across 42 crops: 8,844 authored from published extension material and 232 symptom-only records. Original source documents are not bundled. Do not treat these answers as authoritative treatment evidence; independently corroborate any management claim with current official regional guidance. 26 crops have symptom descriptions only."
     },
     {
       "id": "cabi_plantwiseplus",
