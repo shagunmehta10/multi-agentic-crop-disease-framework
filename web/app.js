@@ -86,7 +86,7 @@ async function loadRegistry() {
 
 async function loadOverview() {
   try {
-    const [workflow, catalog, cases] = await Promise.all([
+    const [workflow, catalog, cases, registry] = await Promise.all([
       request("/workflow/status"), request("/datasets"), request("/cases?limit=100&offset=0"), request("/datasets/registry")
     ]);
     const evidence = workflow.evidence_metrics || {};
