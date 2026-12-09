@@ -18,7 +18,7 @@ from crop_disease.agents import monitoring_agent, reasoning_agent, treatment_age
 from crop_disease.agents.vision import _download_model_artifacts, _load_class_names, _model_paths
 from crop_disease.services.image_dataset_bootstrap import bootstrap_plantvillage_test_sample
 from crop_disease.services.reporting import reporting_agent
-from crop_disease.services.database import save_case
+from crop_disease.services.database import list_processed_dataset_sources, save_case
 from crop_disease.services.runtime_memory import memory_budget_exceeded, memory_status
 from crop_disease.state import CropWorkflowState
 
@@ -149,12 +149,17 @@ def run_dataset_vision_batch(root: str | Path | None = None, limit: int = MAX_DA
                 for generated_image in DEFAULT_IMAGE_DATASET_DIR.rglob("pv_test_*.jpg"):
                     generated_image.unlink(missing_ok=True)
                 manifest_path.unlink(missing_ok=True)
-    all_images = discover_dataset_images(root)
+    discovered_images = discover_dataset_images(root)
+    processed_sources = list_processed_dataset_sources()
+    all_images = [
+        path for path in discovered_images
+        if os.path.normcase(os.path.abspath(str(path))) not in processed_sources
+    ]
     total_images_available = len(all_images)
     images = all_images[offset:offset + limit]
     bootstrap_result = None
     bootstrap_stage = "model_artifacts"
-    if not images and root is None:
+    if not all_images and not discovered_images and root is None:
         try:
             _download_model_artifacts()
             bootstrap_stage = "PlantVillage_Hub_sample"
@@ -165,7 +170,12 @@ def run_dataset_vision_batch(root: str | Path | None = None, limit: int = MAX_DA
             bootstrap_result = bootstrap_plantvillage_test_sample(
                 DEFAULT_IMAGE_DATASET_DIR, class_names, limit=min(limit, 25)
             )
-            all_images = discover_dataset_images(None)
+            discovered_images = discover_dataset_images(None)
+            processed_sources = list_processed_dataset_sources()
+            all_images = [
+                path for path in discovered_images
+                if os.path.normcase(os.path.abspath(str(path))) not in processed_sources
+            ]
             total_images_available = len(all_images)
             images = all_images[offset:offset + limit]
         except Exception as exc:
