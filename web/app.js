@@ -11,8 +11,8 @@ const escapeHTML = (value) => String(value ?? "—").replace(/[&<>"']/g, (char) 
 }[char]));
 const label = (value) => String(value || "Not available").replaceAll("_", " ");
 const evidenceLabel = (value) => ({
-  disease_specific_evidence_missing:"No matching trusted guide yet",
-  disease_specific_evidence_available:"Matching crop and disease guides found",
+  disease_specific_evidence_missing:"No verified crop-and-disease guide",
+  disease_specific_evidence_available:"Related crop-and-disease information found",
   not_applicable_healthy_prediction:"No disease guide needed for this healthy-class result"
 }[value] || label(value));
 const datasetPurpose = (dataset) => ({
@@ -215,31 +215,47 @@ function renderCaseDetail(item) {
   const treatment = report.treatment || {};
   const feedback = item.feedback || [];
   const sources = (evidence.sources || []).filter(s => s && /^https?:\/\//i.test(s.url || ""));
-  const sourceHTML = sources.length ? sources.map(source =>
-    '<li><a href="' + escapeHTML(source.url) + '" target="_blank" rel="noopener noreferrer">' + escapeHTML(source.title) +
-    '</a><small>' + escapeHTML(source.publisher || "Publisher not listed") + ' · ' +
-    escapeHTML(label(source.review_status)) + ' · Treatment permission: ' +
-    (source.treatment_authorized_by_record ? "Yes" : "No") + '</small></li>').join("") :
-    '<li>No trusted guide for this crop and disease is linked yet.</li>';
+  const sourceHTML = sources.length ? sources.map(source => {
+    const exactMatch = source.matches_predicted_crop_and_disease === true;
+    const fullTextReviewed = source.review_status === "reviewed_full_text";
+    const treatmentAllowed = source.treatment_authorized_by_record === true && fullTextReviewed && exactMatch;
+    const sourceUse = treatmentAllowed ? "Eligible for the safety check · not an automatic prescription" :
+      exactMatch && !fullTextReviewed ? "Related reference only · full text not checked" :
+      exactMatch ? "Crop-and-disease reference · treatment not approved" :
+      "General background only · not a crop-and-disease match";
+    return '<li><a href="' + escapeHTML(source.url) + '" target="_blank" rel="noopener noreferrer">' + escapeHTML(source.title) +
+      '</a><small>' + escapeHTML(source.publisher || "Publisher not listed") + ' · ' +
+      escapeHTML(label(source.review_status)) + ' · ' + escapeHTML(sourceUse) +
+      ' · Treatment permission: ' + (treatmentAllowed ? "Recorded" : "No") + '</small></li>';
+  }).join("") : '<li>No linked references are available for this report yet.</li>';
   const historyHTML = feedback.length ? feedback.map(entry =>
     '<li><b>' + escapeHTML(prettyDate(entry.observed_on)) + ' — ' + escapeHTML(trendLabel(entry.reported_trend)) +
     '</b><span>' + escapeHTML(entry.notes || "No extra notes") + '</span></li>').join("") :
     '<li>No farmer updates have been saved for this case.</li>';
   const isHealthy = String(diagnosis.disease || "").toLowerCase().includes("healthy");
   const treatmentReason = String(treatment.reason || "");
-  const treatmentText = isHealthy ? "The computer did not find a disease in this image. No treatment is suggested." :
-    treatmentReason.includes("farm location is missing") ? "A guide was found, but the farm location is needed to check whether it applies here." :
-    treatmentReason.includes("different region") ? "The available guide is for a different area. Ask a local agriculture officer." :
-    treatmentReason.includes("No verified source") ? "We could not find a trusted guide for this crop and disease. No treatment is suggested." :
-    (treatmentReason || "Ask a local agriculture officer before treating the crop.");
+  const reasoningSummary = evidence.reasoning_summary || report.reasoning?.summary || {};
+  const exactSourceCount = Number(reasoningSummary.exact_match_source_count ?? reasoningSummary.specific_source_count ?? 0);
+  const reviewedSourceCount = Number(reasoningSummary.reviewed_source_count ?? 0);
+  const authorisedSourceCount = Number(reasoningSummary.treatment_authorized_source_count ?? reasoningSummary.verified_treatment_source_count ?? 0);
+  const contextCardCount = Number(reasoningSummary.context_card_count ?? 0);
+  const treatmentText = isHealthy ? "The computer predicted a healthy class. No treatment is suggested. This result does not prove the plant is disease-free." :
+    treatmentReason.toLowerCase().includes("farm location is missing") ? "A checked guide may exist, but the farm location is missing. We cannot check whether regional advice applies, so treatment stays blocked." :
+    treatmentReason.toLowerCase().includes("different region") ? "The available treatment guide is for a different area. Treatment stays blocked. Ask a local agriculture officer." :
+    exactSourceCount > 0 && reviewedSourceCount === 0 ? "We found " + exactSourceCount + " related reference(s), but their full text has not been checked. They are background information only. No treatment is suggested." :
+    exactSourceCount > reviewedSourceCount ? "Some related references still need full-text review. Only fully checked, crop-specific and locally applicable sources can pass the safety check. No treatment is suggested." :
+    authorisedSourceCount === 0 ? "Related information may be available, but no fully checked source currently approves care advice for this crop and disease. No treatment is suggested." :
+    (treatmentReason || "Treatment is blocked until a trusted source and the farm's local area are checked. Ask a local agriculture officer.");
   detail.innerHTML = '<div class="detail-head"><div><span class="eyebrow">CROP REPORT</span><h2>' +
     escapeHTML([diagnosis.crop || item.crop, diagnosis.disease || item.disease].filter(Boolean).join(" · ")) +
     '</h2><p>Report created ' + escapeHTML(prettyDate(item.created_at)) + '</p></div><span class="status">' +
     escapeHTML(trendLabel(item.status)) + '</span></div>' +
-    '<div class="detail-grid"><article class="info-tile"><small>Trusted information</small><b>' + escapeHTML(evidenceLabel(evidence.status)) +
-    '</b></article><article class="info-tile"><small>Treatment safety</small><b>' +
-    escapeHTML(trendLabel(treatment.status || "not checked")) + '</b></article><article class="info-tile"><small>Previous updates</small><b>' +
-    feedback.length + '</b></article></div>' +
+    '<div class="detail-grid"><article class="info-tile"><small>Information found</small><b>' +
+    exactSourceCount + ' related reference(s)</b></article><article class="info-tile"><small>Read in full</small><b>' +
+    reviewedSourceCount + ' checked guide(s)</b></article><article class="info-tile"><small>Treatment safety</small><b>' +
+    escapeHTML(trendLabel(treatment.status || "not checked")) + '</b></article></div>' +
+    '<p class="helper">Background cards: ' + contextCardCount + ' · Approved care sources: ' + authorisedSourceCount +
+    '. Finding information does not mean treatment is approved.</p>' +
     '<section class="report-section"><h3>What the computer found</h3><p>' +
     escapeHTML(diagnosis.interpretation || "This is a research model prediction, not a confirmed diagnosis.") +
     '</p><p class="helper">Computer score: ' + escapeHTML(diagnosis.confidence ?? "Not available") +
