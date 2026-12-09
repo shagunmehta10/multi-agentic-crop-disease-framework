@@ -89,9 +89,13 @@ async function loadOverview() {
     const [workflow, catalog, cases] = await Promise.all([
       request("/workflow/status"), request("/datasets"), request("/cases?limit=100&offset=0")
     ]);
-    $("#file-count").textContent = catalog.total_files ?? 0;
+    const evidence = workflow.evidence_metrics || {};
+    $("#file-count").textContent = evidence.catalogued_data_sources ?? 0;
     $("#usable-count").textContent = workflow.dataset_images_available ?? 0;
     $("#case-count").textContent = cases.items?.length ?? 0;
+    $("#evidence-count").textContent = evidence.installed_crop_disease_references ?? 0;
+    $("#reviewed-count").textContent = evidence.full_text_reviewed_references ?? 0;
+    $("#treatment-source-count").textContent = evidence.sources_with_treatment_scope ?? 0;
     $("#api-status").textContent = "Service connected";
     $("#api-status").className = "online";
   } catch (error) {
@@ -194,11 +198,8 @@ function renderCaseDetail(item) {
     '<section class="report-section"><h3>Evidence and references</h3><ul class="source-list">' + sourceHTML + '</ul></section>' +
     '<section class="report-section"><h3>Treatment safety</h3><p>' + escapeHTML(treatmentText) +
     '</p><p class="helper">AgroMind does not issue pesticide doses or spray schedules. Ask a local agriculture officer before acting.</p></section>' +
-    '<section class="report-section"><h3>Automated monitoring</h3><p><b>' +
-    escapeHTML(label((report.monitoring || {}).status || item.status)) + '</b></p>' +
-    '<p>' + escapeHTML((report.monitoring || {}).message || 'Monitoring runs automatically when verified location and dated observations are available.') + '</p>' +
-    '<p class="helper">Weather is supporting context only. It does not confirm disease or authorize treatment.</p></section>' +
-    '<section class="report-section"><h3>Previous farmer updates</h3><ol class="feedback-history">' + historyHTML + '</ol></section>';
+    '<section class="report-section"><h3>Monitoring</h3><p><b>Planned for a later phase</b></p>' +
+    '<p>AgroMind is currently completing crop identification, evidence checking and treatment safety. Automatic monitoring is not running yet.</p></section>';
 }
 async function submitFeedback(event) {
   event.preventDefault();
