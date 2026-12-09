@@ -127,7 +127,7 @@ function renderCaseList() {
   const filtered = allCases.filter(item => {
     const haystack = [item.crop, item.disease, item.id, item.status].join(" ").toLowerCase();
     const matchesQuery = !query || haystack.includes(query);
-    const matchesFilter = filter === "all" || (filter === "needs-update" && ["awaiting_follow_up","reassessment_required"].includes(item.status)) ||
+    const matchesFilter = filter === "all" || (filter === "needs-update" && ["monitoring_unavailable_missing_location","monitoring_weather_not_retrieved","reassessment_required"].includes(item.status)) ||
       (filter === "healthy" && String(item.disease || "").toLowerCase().includes("healthy")) ||
       (filter === "review" && ["treatment_blocked","evidence_insufficient","reassessment_required"].includes(item.status));
     return matchesQuery && matchesFilter;
@@ -185,7 +185,7 @@ function renderCaseDetail(item) {
     escapeHTML(trendLabel(item.status)) + '</span></div>' +
     '<div class="detail-grid"><article class="info-tile"><small>Evidence check</small><b>' + escapeHTML(label(evidence.status)) +
     '</b></article><article class="info-tile"><small>Treatment safety</small><b>' +
-    escapeHTML(trendLabel(treatment.status || "not checked")) + '</b></article><article class="info-tile"><small>Farmer updates</small><b>' +
+    escapeHTML(trendLabel(treatment.status || "not checked")) + '</b></article><article class="info-tile"><small>Previous updates</small><b>' +
     feedback.length + '</b></article></div>' +
     '<section class="report-section"><h3>What AgroMind found</h3><p>' +
     escapeHTML(diagnosis.interpretation || "This is a research model prediction, not a confirmed diagnosis.") +
