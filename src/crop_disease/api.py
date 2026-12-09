@@ -82,6 +82,30 @@ def system_memory():
     return {"status": "ok", "memory": memory_status(), "monitoring": "psutil_open_source_no_paid_service"}
 
 
+def _evidence_metrics():
+    """Return counts from the installed evidence files, not catalogue claims."""
+    knowledge_path = Path("data/knowledge_base/agricultural_guidance.json")
+    registry_path = Path("data/datasets/registry.json")
+    try:
+        records = json.loads(knowledge_path.read_text(encoding="utf-8")) if knowledge_path.is_file() else []
+    except (OSError, json.JSONDecodeError):
+        records = []
+    crop_disease = [item for item in records if isinstance(item, dict) and item.get("scope") == "crop_disease"]
+    reviewed = [item for item in crop_disease if item.get("review_status") == "reviewed_full_text"]
+    authorised = [item for item in reviewed if item.get("treatment_authorization") is True]
+    try:
+        registry = json.loads(registry_path.read_text(encoding="utf-8")) if registry_path.is_file() else {}
+        registry_count = len(registry.get("datasets", []))
+    except (OSError, json.JSONDecodeError):
+        registry_count = 0
+    return {
+        "installed_crop_disease_references": len(crop_disease),
+        "full_text_reviewed_references": len(reviewed),
+        "sources_with_treatment_scope": len(authorised),
+        "catalogued_data_sources": registry_count,
+    }
+
+
 @app.get("/workflow/status", tags=["workflow"])
 def workflow_status():
     catalog = inspect_dataset_directory()
@@ -103,11 +127,12 @@ def workflow_status():
         "dataset_images_available": len(images),
         "dataset_new_images_available": max(0, len(images) - processed_count),
         "dataset_processed_images": processed_count,
-        "agents": ["vision", "reasoning", "treatment", "monitoring"],
+        "agents": ["vision", "reasoning", "treatment"],
         "shared_context": True,
-        "bounded_feedback": False,
-        "monitoring_mode": "autonomous_weather_context",
+        "monitoring_mode": "deferred",
+        "monitoring_deferred": True,
         "manual_farmer_update_required": False,
+        "evidence_metrics": _evidence_metrics(),
     }
 
 
