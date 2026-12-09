@@ -234,6 +234,11 @@ async function submitFeedback(event) {
 
 function renderRunSummary(results, total, offset, status) {
   const node = $("#analysis-result");
+  const statusMessage = status === "already_processed"
+    ? "All images in the approved folder already have saved reports. No duplicate reports were created."
+    : status === "no_images_found"
+      ? "No image files were found in the approved folder. Check dataset provisioning and model configuration."
+      : "";
   const cards = results.map(item => {
     const diagnosis = item.diagnosis || {};
     const safeSources = (item.evidence_sources || []).filter(s => s && s.matches_predicted_crop_and_disease);
@@ -249,6 +254,7 @@ function renderRunSummary(results, total, offset, status) {
     (total ? 'Dataset progress: ' + Math.min(offset,total) + ' of ' + total + ' images' : 'Dataset scan complete') +
     '</span><div class="progress-track"><i style="width:' + (total ? Math.min(100, offset/total*100) : 100) + '%"></i></div></div>' +
     (status ? '<p class="helper">' + escapeHTML(label(status)) + '</p>' : '') +
+    (statusMessage ? '<p class="helper">' + escapeHTML(statusMessage) + '</p>' : '') +
     (cards || '<div class="empty">No new reports were created in this batch.</div>') +
     '<button class="primary" id="view-all-reports">View all crop reports</button>';
   $("#view-all-reports").addEventListener("click", () => showView("reports"));
@@ -274,6 +280,16 @@ runButton?.addEventListener("click", async () => {
   try {
     const readiness = await request("/workflow/status");
     total = Number(readiness.dataset_images_available || 0);
+    const newImagesAvailable = Number(readiness.dataset_new_images_available ?? total);
+    if (total > 0 && newImagesAvailable === 0) {
+      finalStatus = "already_processed";
+      offset = total;
+      renderRunSummary(results, total, offset, finalStatus);
+      status.textContent = "All available images already have saved reports. No duplicate reports were created.";
+      await loadAllCases();
+      await loadOverview();
+      return;
+    }
     if (offset > total) offset = 0;
     let first = true;
     while (first || offset < total) {
