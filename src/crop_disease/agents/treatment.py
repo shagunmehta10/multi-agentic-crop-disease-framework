@@ -88,6 +88,7 @@ def treatment_agent(state: CropWorkflowState) -> CropWorkflowState:
                 "requires_expert_review": True,
                 "reason": reason,
                 "general_guidance_only": True,
+                "chemical_dosages_generated": False,
             },
             "messages": [
                 "No treatment recommendation was generated. General, unreviewed, regional-mismatched or unauthorized sources cannot authorize disease-specific action."
