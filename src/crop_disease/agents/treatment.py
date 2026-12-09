@@ -8,6 +8,18 @@ def _is_healthy_prediction(disease: str) -> bool:
     return normalized in {"healthy", "healthy leaf", "no disease", "no disease detected"}
 
 
+def _region_matches(source_region: str, location: str | None) -> bool:
+    """Require a known field location for regional treatment guidance."""
+    region = " ".join(str(source_region or "").casefold().replace(":", " ").replace(",", " ").split())
+    if region in {"global", "worldwide", "international"}:
+        return True
+    if not location:
+        return False
+    place = " ".join(str(location).casefold().replace(":", " ").replace(",", " ").split())
+    region_terms = [part for part in region.split() if part not in {"india", "state", "region"}]
+    return bool(region_terms) and all(term in place for term in region_terms) or region == place
+
+
 def treatment_agent(state: CropWorkflowState) -> CropWorkflowState:
     diagnosis = state.get("diagnosis") or {}
     crop = str(diagnosis.get("crop", "")).casefold()
@@ -43,11 +55,25 @@ def treatment_agent(state: CropWorkflowState) -> CropWorkflowState:
         and validate_document(item)
         and item.get("treatment_authorization") is True
         and item.get("review_status") == "reviewed_full_text"
+        and _region_matches(item.get("region", ""), state.get("location"))
     ]
     if not diagnosis:
         reason = "No vision prediction is available."
     elif state.get("evidence_status") != "disease_specific_evidence_available" or not specific:
-        reason = "No verified source exactly matching the predicted crop and disease is available."
+        region_matched = [
+            item for item in evidence
+            if item.get("scope") == "crop_disease"
+            and str(item.get("crop", "")).casefold() == crop
+            and str(item.get("disease", "")).casefold() == crop_disease_casefold(disease)
+            and item.get("treatment_authorization") is True
+            and item.get("review_status") == "reviewed_full_text"
+        ]
+        if region_matched and not state.get("location"):
+            reason = "A reviewed treatment reference exists, but the farm location is missing. Regional guidance cannot be approved without a verified location."
+        elif region_matched:
+            reason = "No reviewed treatment reference matches the farm region."
+        else:
+            reason = "No verified source exactly matching the predicted crop and disease is available."
     else:
         reason = None
 
