@@ -1,7 +1,7 @@
 {
   "registry_version": "1.0",
-  "last_reviewed": "2026-12-08",
-  "policy": "Strictly separate image datasets, context-only QA/knowledge cards, authoritative evidence documents, and weather/soil observations. Never merge without validated crop, geography, time and provenance keys. Treatment claims require reviewed, region-appropriate primary or official extension evidence.",
+  "last_reviewed": "2026-12-09",
+  "policy": "Strictly separate image datasets, context-only QA/knowledge cards, authoritative evidence documents, and weather/soil observations. Never merge without validated crop, geography, time and provenance keys. Treatment claims require reviewed, region-appropriate primary or official extension evidence. Weather observations remain separate from image labels and treatment evidence; joins require verified coordinates and dates. Weather-only context never confirms disease or authorizes treatment.",
   "datasets": [
     {
       "id": "plantvillage",
@@ -323,6 +323,60 @@
       "licence": "CC BY 4.0",
       "status": "separate_context_loader_only_not_evidence",
       "validation_note": "Never merge with image labels, official evidence records, or treatment approvals. The cards are context only; they are not independent field observations and do not authorize treatment."
+    },
+    {
+      "id": "nasa_power_daily_weather",
+      "name": "NASA POWER Daily Meteorological Data",
+      "publisher": "NASA Langley Research Center",
+      "url": "https://power.larc.nasa.gov/docs/services/api/temporal/daily/",
+      "doi": null,
+      "role": [
+        "weather_context",
+        "crop_disease_monitoring"
+      ],
+      "coverage": {
+        "global": true,
+        "temporal_start": "1981-01-01",
+        "temporal_end": "near_real_time"
+      },
+      "modalities": [
+        "daily_temperature",
+        "relative_humidity",
+        "precipitation",
+        "wind_speed"
+      ],
+      "soil": false,
+      "weather": true,
+      "time_series": true,
+      "licence": "No access restrictions; cite NASA POWER and check current project terms",
+      "status": "integrated_api_source",
+      "validation_note": "Daily gridded meteorological context. Typical meteorological latency is 2–3 days. Requires verified coordinates and date alignment; not a field-station observation, disease diagnosis, or treatment authorization."
+    },
+    {
+      "id": "imd_winds_weather",
+      "name": "IMD / WINDS Weather Network",
+      "publisher": "India Meteorological Department / PMFBY, Government of India",
+      "url": "https://pmfby.gov.in/winds/",
+      "doi": null,
+      "role": [
+        "india_weather_context",
+        "future_station_observation_validation"
+      ],
+      "coverage": {
+        "country": "India"
+      },
+      "modalities": [
+        "temperature",
+        "rainfall",
+        "wind",
+        "relative_humidity"
+      ],
+      "soil": false,
+      "weather": true,
+      "time_series": true,
+      "licence": "Product-specific access and reuse terms must be confirmed",
+      "status": "official_source_access_integration_pending",
+      "validation_note": "Official Indian weather network. Station-level API access and reuse permissions must be confirmed before enabling ingestion; this release does not claim live WINDS data."
     }
   ]
 }
