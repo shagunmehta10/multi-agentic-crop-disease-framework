@@ -11,7 +11,7 @@ def test_api_root_lists_health_and_documentation_routes():
     assert payload["status"] == "online"
     assert payload["health"] == "/health"
     assert payload["documentation"] == "/docs"
-    assert "run_four_agents" in payload["endpoints"]
+    assert "run_three_agents" in payload["endpoints"]
 
 
 def test_health_reports_dataset_multi_agent_mode():
@@ -20,15 +20,16 @@ def test_health_reports_dataset_multi_agent_mode():
     assert response.json()["mode"] == "automated_dataset_multi_agent"
 
 
-def test_workflow_status_uses_dataset_images_and_four_agents():
+def test_workflow_status_uses_dataset_images_and_three_agents():
     response = client.get("/workflow/status")
     assert response.status_code == 200
     payload = response.json()
     assert payload["image_upload_required"] is False
     assert payload["external_weather_api"] is True
     assert payload["manual_farmer_update_required"] is False
-    assert payload["agents"] == ["vision", "reasoning", "treatment", "monitoring"]
-    assert payload["bounded_feedback"] is False
+    assert payload["agents"] == ["vision", "reasoning", "treatment"]
+    assert payload["monitoring_mode"] == "deferred"
+    assert payload["monitoring_deferred"] is True
 
 
 def test_old_image_upload_and_weather_alias_routes_are_removed():
@@ -118,41 +119,6 @@ def test_case_history_supports_pagination(monkeypatch):
     assert payload["has_more"] is True
 
 
-def test_farmer_feedback_is_saved_and_worsening_triggers_bounded_recheck(monkeypatch, tmp_path):
-    from datetime import date, timedelta
-    from crop_disease.services.database import save_case, get_case
-
-    monkeypatch.setenv("CROP_DISEASE_DB_PATH", str(tmp_path / "farmer-feedback.sqlite3"))
-    saved = save_case({
-        "status": "awaiting_follow_up",
-        "diagnosis": {
-            "crop": "Grape",
-            "disease": "Black rot",
-            "interpretation": "Research model prediction only.",
-        },
-        "evidence": {"status": "disease_specific_evidence_available", "sources": []},
-        "observation": {"observation_date": (date.today() - timedelta(days=2)).isoformat()},
-    })
-    response = client.post(
-        f"/cases/{saved['id']}/feedback",
-        json={
-            "observed_on": (date.today() - timedelta(days=1)).isoformat(),
-            "reported_trend": "worsening",
-            "notes": "More spots noticed.",
-        },
-    )
-    assert response.status_code == 200
-    payload = response.json()
-    assert payload["monitoring"]["status"] == "reassessment_required"
-    assert payload["feedback_reassessment"]["treatment_status"] == "treatment_blocked"
-    loaded = get_case(saved["id"])
-    assert loaded["feedback"][0]["reported_trend"] == "worsening"
-    assert loaded["report"]["feedback_reassessment"]["reasoning_status"] in {
-        "reasoning_complete", "evidence_insufficient"
-    }
-
-
-
 def test_workflow_status_counts_new_and_previously_processed_images(monkeypatch, tmp_path):
     import os
     import crop_disease.api as api
@@ -180,72 +146,10 @@ def test_workflow_status_counts_new_and_previously_processed_images(monkeypatch,
 
 
 
-def test_farmer_feedback_dates_must_be_later_than_all_previous_updates(monkeypatch, tmp_path):
-    from datetime import date, timedelta
-    from crop_disease.services.database import save_case
-
-    monkeypatch.setenv("CROP_DISEASE_DB_PATH", str(tmp_path / "feedback-dates.sqlite3"))
-    saved = save_case({
-        "status": "awaiting_follow_up",
-        "diagnosis": {"crop": "Tomato", "disease": "Early blight"},
-        "observation": {"observation_date": (date.today() - timedelta(days=5)).isoformat()},
-    })
-    first_date = date.today() - timedelta(days=2)
-    first = client.post(
-        f"/cases/{saved['id']}/feedback",
-        json={"observed_on": first_date.isoformat(), "reported_trend": "stable"},
-    )
-    assert first.status_code == 200
-
-    earlier_date = date.today() - timedelta(days=3)
-    earlier = client.post(
-        f"/cases/{saved['id']}/feedback",
-        json={"observed_on": earlier_date.isoformat(), "reported_trend": "improving"},
-    )
-    assert earlier.status_code == 422
-    assert "later than every previous feedback date" in earlier.json()["detail"]
-
-
-def test_uncertain_farmer_feedback_triggers_recheck_without_authorizing_treatment(monkeypatch, tmp_path):
-    from datetime import date, timedelta
-    from crop_disease.services.database import save_case, get_case
-    import crop_disease.api as api
-
-    monkeypatch.setenv("CROP_DISEASE_DB_PATH", str(tmp_path / "uncertain-feedback.sqlite3"))
-    saved = save_case({
-        "status": "awaiting_follow_up",
-        "diagnosis": {"crop": "Grape", "disease": "Black rot"},
-        "observation": {"observation_date": (date.today() - timedelta(days=2)).isoformat()},
-    })
-    monkeypatch.setattr(api, "reasoning_agent", lambda state: {
-        "status": "evidence_insufficient",
-        "reasoning_summary": {"summary": "No independently reviewed treatment evidence."},
-        "retrieved_evidence": [],
-    })
-    monkeypatch.setattr(api, "treatment_agent", lambda state: {
-        "status": "treatment_blocked",
-        "treatment_status": "treatment_blocked",
-        "treatment_plan": {
-            "status": "treatment_blocked",
-            "requires_expert_review": True,
-            "reason": "No independently authorized evidence is available.",
-            "source_count": 0,
-            "chemical_dosages_generated": False,
-        },
-    })
-
+def test_manual_farmer_updates_are_disabled_until_monitoring_phase():
     response = client.post(
-        f"/cases/{saved['id']}/feedback",
-        json={
-            "observed_on": (date.today() - timedelta(days=1)).isoformat(),
-            "reported_trend": "uncertain",
-            "notes": "Unable to tell whether symptoms are spreading.",
-        },
+        "/cases/not-a-real-case/feedback",
+        json={"observed_on": "2026-12-10", "reported_trend": "stable"},
     )
-    assert response.status_code == 200
-    payload = response.json()
-    assert payload["monitoring"]["status"] == "reassessment_required"
-    assert payload["feedback_reassessment"]["treatment_status"] == "treatment_blocked"
-    loaded = get_case(saved["id"])
-    assert loaded["feedback"][0]["reported_trend"] == "uncertain"
-    assert loaded["report"]["treatment"]["status"] == "treatment_blocked"
+    assert response.status_code == 410
+    assert "Monitoring Agent" in response.json()["detail"]
