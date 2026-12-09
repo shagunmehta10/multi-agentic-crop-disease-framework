@@ -126,30 +126,16 @@ def build_case_report(state: dict[str, Any]) -> dict[str, Any]:
     image_quality = state.get("image_quality")
     observation_date = state.get("observation_date")
     monitoring_plan = None
-    if observation_date:
-        from datetime import date, timedelta
-        baseline = date.fromisoformat(observation_date)
-        monitoring_plan = {
-            "window_days": 7,
-            "start_date": baseline.isoformat(),
-            "end_date": (baseline + timedelta(days=7)).isoformat(),
-            "description": "Seven-day observation window. Re-photograph the same plant and leaf area around Day 3 and Day 7. A new image is required at each checkpoint; this plan does not infer future disease change.",
-            "checkpoints": [
-                {"day": 3, "label": "Early check", "date": (baseline + timedelta(days=3)).isoformat(), "action": "Compare the next dated observation for the same dataset sequence and consult an expert if symptoms worsen."},
-                {"day": 7, "label": "Reassessment", "date": (baseline + timedelta(days=7)).isoformat(), "action": "Review the next comparable dataset observation. Seek local agricultural advice before treatment."},
-            ],
-            "status": "awaiting_follow_up_image",
-        }
+
 
     return {
         "schema_version": REPORT_SCHEMA_VERSION,
         "observation": observation,
         "image_quality": image_quality,
         "monitoring_plan": monitoring_plan,
-        "monitoring": state.get("monitoring") or {
-            "status": state.get("monitoring_status", "not_evaluated"),
-            "mode": "autonomous_weather_context",
-            "risk_score_generated": False,
+        "monitoring": {
+            "status": "deferred",
+            "message": "The Monitoring Agent is planned for a later phase and did not run for this report.",
         },
         "status": state.get("status", "unknown"),
         "diagnosis": diagnosis_report,
