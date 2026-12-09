@@ -1,8 +1,8 @@
-"""LangGraph orchestration for the four crop-health agents.
+"""LangGraph orchestration through the Treatment Agent.
 
 Dataset mode selects images already stored in the configured dataset directory.
-No browser upload endpoint is needed. A bounded Monitoring -> Reasoning ->
-Treatment feedback route is available when a dated follow-up reports worsening.
+No browser upload endpoint or manual farmer update is required. Monitoring is
+intentionally deferred to a later project phase.
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from typing import Any
 
 from langgraph.graph import END, START, StateGraph
 
-from crop_disease.agents import monitoring_agent, reasoning_agent, treatment_agent, vision_agent
+from crop_disease.agents import reasoning_agent, treatment_agent, vision_agent
 from crop_disease.agents.vision import _download_model_artifacts, _load_class_names, _model_paths
 from crop_disease.services.image_dataset_bootstrap import bootstrap_plantvillage_test_sample
 from crop_disease.services.reporting import reporting_agent
@@ -37,41 +37,16 @@ def _after_reasoning(state: CropWorkflowState) -> str:
     return "treatment"
 
 
-def _after_treatment(state: CropWorkflowState) -> str:
-    # Monitoring is independent of treatment authorization: record the need
-    # for a dated follow-up even when treatment is blocked.
-    return "monitoring"
-
-
-def _after_monitoring(state: CropWorkflowState) -> str:
-    follow_up = state.get("follow_up") or {}
-    retry_count = int(state.get("feedback_retry_count", 0))
-    if follow_up.get("reported_trend") == "worsening" and retry_count < 1:
-        return "reasoning"
-    return "report"
-
-
-def _prepare_feedback(state: CropWorkflowState) -> CropWorkflowState:
-    return {
-        "feedback_retry_count": int(state.get("feedback_retry_count", 0)) + 1,
-        "messages": ["Monitoring reported worsening; bounded re-evaluation has been triggered using the updated shared case context."],
-    }
-
-
 def build_workflow():
     graph = StateGraph(CropWorkflowState)
     graph.add_node("vision", vision_agent)
     graph.add_node("reasoning", reasoning_agent)
     graph.add_node("treatment", treatment_agent)
-    graph.add_node("monitoring", monitoring_agent)
-    graph.add_node("feedback", _prepare_feedback)
     graph.add_node("report", reporting_agent)
     graph.add_edge(START, "vision")
     graph.add_conditional_edges("vision", _after_vision, {"reasoning": "reasoning", "report": "report"})
     graph.add_conditional_edges("reasoning", _after_reasoning, {"treatment": "treatment", "report": "report"})
-    graph.add_conditional_edges("treatment", _after_treatment, {"monitoring": "monitoring", "report": "report"})
-    graph.add_conditional_edges("monitoring", _after_monitoring, {"reasoning": "feedback", "report": "report"})
-    graph.add_edge("feedback", "reasoning")
+    graph.add_edge("treatment", "report")
     graph.add_edge("report", END)
     return graph.compile()
 
@@ -122,7 +97,7 @@ def discover_dataset_images(root: str | Path | None = None, limit: int = 100000)
 
 
 def run_dataset_vision_batch(root: str | Path | None = None, limit: int = MAX_DATASET_IMAGES_PER_RUN, offset: int = 0) -> dict[str, Any]:
-    """Run all four agents on existing dataset images and persist traceable case reports.
+    """Run Vision, Evidence/Reasoning and Treatment agents on approved images.
 
     If the approved image folder is empty, provision a small labelled PlantVillage
     research sample from Hugging Face. The model must be configured and its class
@@ -242,7 +217,7 @@ def run_dataset_vision_batch(root: str | Path | None = None, limit: int = MAX_DA
             "reasoning_summary": case_report.get("reasoning"),
             "treatment_status": result.get("treatment_status", "not_reached"),
             "treatment_reason": treatment_report.get("reason"),
-            "monitoring_status": result.get("monitoring_status", "not_reached"),
+            "monitoring_status": "deferred",
             "feedback_retry_count": result.get("feedback_retry_count", 0),
             "messages": result.get("messages", []),
         })
@@ -316,7 +291,7 @@ def run_dataset_vision_batch(root: str | Path | None = None, limit: int = MAX_DA
             "The current MobileNetV2 model was trained on PlantVillage and is not validated for every crop or field condition.",
             "Model softmax scores are uncalibrated and are not disease probabilities.",
             "Severity segmentation is not implemented by this classifier.",
-            "Automated weather monitoring requires verified field coordinates and a dated observation; dataset images without geolocation cannot be matched to field weather.",
+            "The Monitoring Agent is deferred and is not run in this phase.",
             "Treatment remains blocked unless exact crop-disease evidence passes the independent safety gate.",
         ],
     }
