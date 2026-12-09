@@ -63,7 +63,7 @@ def reasoning_agent(state: CropWorkflowState) -> CropWorkflowState:
     exact_match = [
         item for item in evidence
         if item.get("scope") == "crop_disease"
-        and item.get("dataset_source") != "PlantExpertVQA"
+        and item.get("dataset_source") not in {"PlantExpertVQA", "IXR-Crop-Disease-QA"}
         and str(item.get("crop", "")).strip().casefold() == str(crop).strip().casefold()
         and str(item.get("disease", "")).strip().casefold() == str(disease).strip().casefold()
         and item.get("url") and item.get("publisher")
@@ -77,7 +77,7 @@ def reasoning_agent(state: CropWorkflowState) -> CropWorkflowState:
     general = [item for item in evidence if item.get("scope") == "general"]
     context_cards = [
         item for item in context_documents
-        if item.get("dataset_source") == "PlantExpertVQA"
+        if item.get("dataset_source") in {"PlantExpertVQA", "IXR-Crop-Disease-QA"}
         and str(item.get("crop", "")).strip().casefold() == str(crop).strip().casefold()
         and str(item.get("disease", "")).strip().casefold() == str(disease).strip().casefold()
     ]
