@@ -37,16 +37,26 @@ def _after_reasoning(state: CropWorkflowState) -> str:
     return "treatment"
 
 
+def _mark_monitoring_deferred(state: CropWorkflowState) -> CropWorkflowState:
+    """Record the phase boundary without running monitoring logic."""
+    return {
+        "monitoring_status": "deferred",
+        "messages": ["The Monitoring Agent is deferred to a later project phase."],
+    }
+
+
 def build_workflow():
     graph = StateGraph(CropWorkflowState)
     graph.add_node("vision", vision_agent)
     graph.add_node("reasoning", reasoning_agent)
     graph.add_node("treatment", treatment_agent)
+    graph.add_node("phase_status", _mark_monitoring_deferred)
     graph.add_node("report", reporting_agent)
     graph.add_edge(START, "vision")
     graph.add_conditional_edges("vision", _after_vision, {"reasoning": "reasoning", "report": "report"})
     graph.add_conditional_edges("reasoning", _after_reasoning, {"treatment": "treatment", "report": "report"})
-    graph.add_edge("treatment", "report")
+    graph.add_edge("treatment", "phase_status")
+    graph.add_edge("phase_status", "report")
     graph.add_edge("report", END)
     return graph.compile()
 
