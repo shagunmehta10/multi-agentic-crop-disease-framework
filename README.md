@@ -21,13 +21,10 @@ Approved local datasets (CSV / JSON)
        Treatment stage
   conservative expert-review gate
               |
-       Monitoring stage
-  checks linked dated observations
-              |
        Dashboard + source history
 ```
 
-The automated dataset workflow is orchestrated with LangGraph. It does not infer missing soil/weather values, join unrelated records, generate pesticide dosages, or claim treatment effectiveness. A real closed loop requires later observations linked to the same farm/plot/case and reviewed outcomes.
+The current LangGraph workflow runs three stages: Vision → Evidence/Reasoning → Treatment safety. The Monitoring Agent is intentionally deferred. It does not infer missing soil/weather values, join unrelated records, generate pesticide dosages, or claim treatment effectiveness.
 
 ## Dataset sources and roles
 
@@ -142,7 +139,7 @@ artifacts configured on Render.
 - `GET /datasets` — inspect installed CSV/JSON files
 - `GET /datasets/registry` — planned and existing source register
 - `POST /datasets/analyse` — descriptive crop/disease summary
-- `POST /workflow/run` — run ingestion, reasoning, treatment-safety and monitoring-readiness stages
+- `POST /workflow/run` — run Vision, evidence/Reasoning and Treatment safety stages
 - `GET /docs` — interactive API documentation
 
 The old image-upload diagnosis route and NASA POWER weather endpoint are no longer part of the new API design.
