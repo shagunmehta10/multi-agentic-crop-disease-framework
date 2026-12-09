@@ -280,7 +280,7 @@ def run_dataset_vision_batch(root: str | Path | None = None, limit: int = MAX_DA
         os.path.normcase(os.path.abspath(str(path))) in processed_sources
         for path in discovered_images
     )
-    no_new_images = bool(discovered_images) and not images and not outcomes
+    no_new_images = bool(discovered_images) and processed_available == len(discovered_images)
     return {
         "status": (
             "memory_guard_stopped" if memory_guard_triggered
