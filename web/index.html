@@ -23,27 +23,30 @@
 <header><div><small class="eyebrow">YOUR FARM WORKSPACE</small><h1 id="heading">Your crop health home</h1></div><span id="api-status" class="offline" role="status">Connecting…</span></header>
 <section id="overview" class="view">
   <div class="welcome">
-    <div><span class="eyebrow">WELCOME TO AGROMIND</span><h2>Keep track of your crop health.</h2><p>Review crop reports, see the evidence and check automated weather context.</p>
+    <div><span class="eyebrow">WELCOME TO AGROMIND</span><h2>Keep track of your crop health.</h2><p>Review crop reports, see trusted information and check treatment safety.</p>
       <div class="welcome-actions"><button class="primary" data-open="reports">View crop reports</button><button class="secondary" data-open="analysis">Check available images</button></div>
     </div>
     <div class="welcome-illustration" aria-hidden="true">🌱</div>
   </div>
   <div class="section-title"><div><span class="eyebrow">YOUR WORKSPACE</span><h2>At a glance</h2></div></div>
   <div class="stats">
-    <article><span class="stat-icon">▤</span><small>Saved crop reports</small><strong id="case-count">—</strong><span>Reports from all previous runs</span></article>
-    <article><span class="stat-icon">◉</span><small>Images available to check</small><strong id="usable-count">—</strong><span>Images stored in the approved dataset</span></article>
-    <article><span class="stat-icon">▧</span><small>Information files</small><strong id="file-count">—</strong><span>Crop and research reference files</span></article>
+    <article><span class="stat-icon">▤</span><small>Saved crop reports</small><strong id="case-count">—</strong><span>Reports saved from earlier runs</span></article>
+    <article><span class="stat-icon">◉</span><small>Images ready to check</small><strong id="usable-count">—</strong><span>Images actually stored on the service</span></article>
+    <article><span class="stat-icon">▧</span><small>Crop and disease references</small><strong id="evidence-count">—</strong><span>References installed for evidence search</span></article>
+    <article><span class="stat-icon">✓</span><small>Full documents reviewed</small><strong id="reviewed-count">—</strong><span>Sources checked from beginning to end</span></article>
+    <article><span class="stat-icon">!</span><small>Sources with treatment guidance</small><strong id="treatment-source-count">—</strong><span>Still subject to crop, disease and region checks</span></article>
+    <article><span class="stat-icon">▤</span><small>Data sources listed</small><strong id="file-count">—</strong><span>Includes sources not yet downloaded</span></article>
   </div>
   <div class="section-title"><div><span class="eyebrow">SIMPLE STEPS</span><h2>How to use AgroMind</h2></div></div>
   <div class="steps">
     <article><span>1</span><b>Check crop images</b><p>AgroMind checks images already stored in its approved dataset.</p></article>
     <article><span>2</span><b>Read your report</b><p>See the model prediction, evidence links and treatment safety status.</p></article>
-    <article><span>3</span><b>Automated monitoring</b><p>Weather context is checked when verified field coordinates and dated observations are available.</p></article>
+    <article><span>3</span><b>Treatment safety</b><p>AgroMind checks trusted crop information before showing any treatment guidance.</p></article>
   </div>
   <p class="notice">Important: AgroMind is a research prototype. A model prediction is not a confirmed diagnosis. Ask a local agriculture officer or plant expert before taking treatment action.</p>
 </section>
 <section id="reports" class="view hidden">
-  <div class="section-title"><div><span class="eyebrow">YOUR SAVED RECORDS</span><h2>Crop reports <span class="count" id="report-count">0</span></h2><p>All saved reports are listed here, including reports from earlier runs. Monitoring does not require manual farmer updates.</p></div><button class="secondary" id="reload-reports">Refresh reports</button></div>
+  <div class="section-title"><div><span class="eyebrow">YOUR SAVED RECORDS</span><h2>Crop reports <span class="count" id="report-count">0</span></h2><p>All saved reports are listed here, including reports from earlier runs. </p></div><button class="secondary" id="reload-reports">Refresh reports</button></div>
   <div class="report-layout">
     <div class="report-browser">
       <label class="search-label" for="report-search">Find a crop report</label>
