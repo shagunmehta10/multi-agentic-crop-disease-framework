@@ -17,7 +17,7 @@ const prettyDate = (value) => {
 };
 const trendLabel = (value) => ({
   improving:"Getting better", stable:"No change", worsening:"Getting worse", uncertain:"Not sure",
-  not_indicated:"No treatment needed", treatment_blocked:"Treatment not approved", awaiting_follow_up:"Waiting for update",
+  not_indicated:"No treatment needed", treatment_blocked:"Treatment not approved", awaiting_follow_up:"Monitoring location unavailable", monitoring_unavailable_missing_location:"Location needed for monitoring", monitoring_weather_not_retrieved:"Weather not retrieved", weather_context_only:"Weather context available",
   reassessment_required:"Needs expert review", follow_up_recorded:"Update saved"
 }[value] || label(value));
 
@@ -194,23 +194,11 @@ function renderCaseDetail(item) {
     '<section class="report-section"><h3>Evidence and references</h3><ul class="source-list">' + sourceHTML + '</ul></section>' +
     '<section class="report-section"><h3>Treatment safety</h3><p>' + escapeHTML(treatmentText) +
     '</p><p class="helper">AgroMind does not issue pesticide doses or spray schedules. Ask a local agriculture officer before acting.</p></section>' +
-    '<section class="report-section"><h3>Farmer update history</h3><ol class="feedback-history">' + historyHTML + '</ol></section>' +
-    '<section class="feedback-box"><h3>How is this plant today?</h3><p>Record what you observe. If the plant is getting worse or you are unsure, AgroMind will recheck the evidence and mark the case for expert review.</p>' +
-    '<form id="feedback-form" data-case-id="' + escapeHTML(item.id) + '">' +
-    '<label>Observation date<input type="date" name="observed_on" required></label>' +
-    '<label>What changed? <select name="reported_trend" required><option value="improving">It is getting better</option><option value="stable">No change</option><option value="worsening">It is getting worse</option><option value="uncertain">I am not sure</option></select></label>' +
-    '<label>Anything else? (optional)<textarea name="notes" rows="3" maxlength="1000" placeholder="Describe what you noticed"></textarea></label>' +
-    '<button class="primary" type="submit">Save plant update</button><p class="helper">Updates are saved with this report. They are farmer-reported, not automatic image comparisons.</p></form><div id="feedback-result" aria-live="polite"></div></section>';
-  const dateInput = $("#feedback-form input[name=observed_on]");
-  const latest = feedback.reduce((maxDate, entry) =>
-    !maxDate || entry.observed_on > maxDate ? entry.observed_on : maxDate, "");
-  const baseline = latest || (item.report?.observation?.observation_date || item.created_at?.slice(0,10));
-  if (baseline) {
-    const firstAllowedDate = new Date(baseline + "T00:00:00Z");
-    firstAllowedDate.setUTCDate(firstAllowedDate.getUTCDate() + 1);
-    dateInput.min = firstAllowedDate.toISOString().slice(0,10);
-  }
-  $("#feedback-form").addEventListener("submit", submitFeedback);
+    '<section class="report-section"><h3>Automated monitoring</h3><p><b>' +
+    escapeHTML(label((report.monitoring || {}).status || item.status)) + '</b></p>' +
+    '<p>' + escapeHTML((report.monitoring || {}).message || 'Monitoring runs automatically when verified location and dated observations are available.') + '</p>' +
+    '<p class="helper">Weather is supporting context only. It does not confirm disease or authorize treatment.</p></section>' +
+    '<section class="report-section"><h3>Previous farmer updates</h3><ol class="feedback-history">' + historyHTML + '</ol></section>';
 }
 async function submitFeedback(event) {
   event.preventDefault();
