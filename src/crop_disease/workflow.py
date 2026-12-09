@@ -170,7 +170,7 @@ def run_dataset_vision_batch(root: str | Path | None = None, limit: int = MAX_DA
                 raise FileNotFoundError("Model class_names.json is unavailable; configure CROP_DISEASE_MODEL_BASE_URL.")
             class_names = _load_class_names(class_path)
             bootstrap_result = bootstrap_plantvillage_test_sample(
-                DEFAULT_IMAGE_DATASET_DIR, class_names, limit=min(limit, 25)
+                DEFAULT_IMAGE_DATASET_DIR, class_names, limit=25
             )
             discovered_images = discover_dataset_images(None)
             processed_sources = list_processed_dataset_sources()
@@ -276,10 +276,29 @@ def run_dataset_vision_batch(root: str | Path | None = None, limit: int = MAX_DA
         if label:
             class_coverage[label] = class_coverage.get(label, 0) + 1
 
+    processed_available = sum(
+        os.path.normcase(os.path.abspath(str(path))) in processed_sources
+        for path in discovered_images
+    )
+    no_new_images = bool(discovered_images) and not images and not outcomes
     return {
-        "status": "memory_guard_stopped" if memory_guard_triggered else ("completed" if outcomes else "no_images_found"),
+        "status": (
+            "memory_guard_stopped" if memory_guard_triggered
+            else "completed" if outcomes
+            else "already_processed" if no_new_images
+            else "no_images_found"
+        ),
+        "message": (
+            "All images in the approved folder already have saved reports. No duplicate reports were created."
+            if no_new_images else
+            "No image files were found in the approved folder."
+            if not discovered_images else
+            "The dataset batch finished."
+        ),
         "dataset_directory": str(Path(root) if root else DEFAULT_IMAGE_DATASET_DIR),
         "images_processed": len(outcomes),
+        "new_images_available": max(0, len(discovered_images) - processed_available),
+        "processed_images_available": processed_available,
         "dataset_class_count": len(class_coverage),
         "dataset_class_coverage": class_coverage,
         "limit": limit,
