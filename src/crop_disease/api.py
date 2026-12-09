@@ -205,6 +205,10 @@ def diagnosis_history(limit: int = Query(default=100, ge=1, le=100), offset: int
 
 @app.post("/cases/{case_id}/feedback", tags=["history"])
 def submit_case_feedback(case_id: str, feedback: FarmerFeedback):
+    raise HTTPException(
+        status_code=410,
+        detail="Manual farmer updates are disabled in this phase. The Monitoring Agent will be implemented separately later.",
+    )
     case = get_case(case_id)
     if case is None:
         raise HTTPException(status_code=404, detail="Case not found.")
