@@ -251,6 +251,39 @@ def load_context_documents(path: Path | None = None) -> list[dict[str, Any]]:
     return documents
 
 
+def retrieve_context_documents(
+    crop: str,
+    disease: str,
+    top_k: int = 5,
+) -> list[dict[str, Any]]:
+    """Retrieve exact-label PlantExpertVQA/IXR context without granting authority."""
+    if top_k < 1:
+        raise ValueError("top_k must be at least 1")
+    crop_key = " ".join(str(crop).casefold().split())
+    disease_key = " ".join(str(disease).casefold().split())
+    query_tokens = _tokens(f"{crop} {disease}")
+    candidates = [
+        item for item in load_context_documents()
+        if " ".join(str(item.get("crop", "")).casefold().split()) == crop_key
+        and " ".join(str(item.get("disease", "")).casefold().split()) == disease_key
+        and item.get("treatment_authorization") is not True
+    ]
+    ranked = []
+    for index, item in enumerate(candidates):
+        tokens = _tokens(_document_text(item))
+        score = len(query_tokens & tokens) / max(1, len(query_tokens))
+        ranked.append((score, index, item))
+    ranked.sort(key=lambda entry: (entry[0], entry[2].get("dataset_source") == "PlantExpertVQA"), reverse=True)
+    return [
+        {
+            **item,
+            "retrieval_score": round(score, 6),
+            "retrieval_method": "exact_crop_disease_context_lexical",
+        }
+        for score, _, item in ranked[:top_k]
+    ]
+
+
 def _document_text(document: dict[str, Any]) -> str:
     return " ".join(
         str(document.get(field, ""))
