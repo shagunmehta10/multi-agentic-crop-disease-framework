@@ -18,7 +18,11 @@ def test_reasoning_keeps_matching_plantexpert_cards_as_context(monkeypatch):
     }
     monkeypatch.setattr(
         "crop_disease.agents.reasoning.retrieve_evidence",
-        lambda *_args: [card],
+        lambda *_args: [],
+    )
+    monkeypatch.setattr(
+        "crop_disease.agents.reasoning.retrieve_context_documents",
+        lambda *_args, **_kwargs: [card],
     )
 
     result = reasoning_agent({
@@ -57,6 +61,10 @@ def test_reasoning_does_not_treat_context_card_as_verified_source(monkeypatch):
     monkeypatch.setattr(
         "crop_disease.agents.reasoning.retrieve_evidence",
         lambda *_args: [card, verified],
+    )
+    monkeypatch.setattr(
+        "crop_disease.agents.reasoning.retrieve_context_documents",
+        lambda *_args, **_kwargs: [card],
     )
 
     result = reasoning_agent({
