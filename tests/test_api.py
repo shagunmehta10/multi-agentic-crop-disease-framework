@@ -244,7 +244,7 @@ def test_workflow_status_distinguishes_empty_tabular_catalogue_from_image_datase
     assert payload["dataset_files"] == 0
     assert payload["dataset_catalog_status"] == "empty"
     assert payload["dataset_image_status"] == "blocked_model_artifacts"
-    assert payload["dataset_image_bootstrap"] == "not_ready"
+    assert payload["dataset_image_bootstrap"] == "blocked_missing_model_artifacts"
     assert payload["external_weather_api"] is False
     assert payload["weather_provider"] is None
 
