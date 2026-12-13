@@ -36,7 +36,7 @@ def test_dataset_batch_offset_selects_next_images_without_repeating(tmp_path, mo
     monkeypatch.setattr(workflow_module, "list_processed_dataset_sources", lambda: set())
     monkeypatch.setattr(workflow_module, "memory_status", lambda: {"available_mb": 100})
     monkeypatch.setattr(workflow_module, "memory_budget_exceeded", lambda: False)
-    monkeypatch.setattr(workflow_module, "save_case", lambda report, crop=None, location=None: {"id": "case-1"})
+    monkeypatch.setattr(workflow_module, "save_case", lambda report, crop=None, location=None, image_bytes=None: {"id": "case-1"})
     monkeypatch.setattr(workflow_module, "workflow", SimpleNamespace(invoke=lambda state: {
         "case_report": {"evidence": {"sources": []}, "treatment": {}},
         "diagnosis": {"crop": "Tomato", "disease": "healthy"},
@@ -70,7 +70,7 @@ def test_dataset_batch_skips_previously_processed_image_without_skipping_next_im
     monkeypatch.setattr(workflow_module, "list_processed_dataset_sources", lambda: processed)
     monkeypatch.setattr(workflow_module, "memory_status", lambda: {"available_mb": 100})
     monkeypatch.setattr(workflow_module, "memory_budget_exceeded", lambda: False)
-    monkeypatch.setattr(workflow_module, "save_case", lambda report, crop=None, location=None: {"id": "case-new"})
+    monkeypatch.setattr(workflow_module, "save_case", lambda report, crop=None, location=None, image_bytes=None: {"id": "case-new"})
     monkeypatch.setattr(workflow_module, "workflow", SimpleNamespace(invoke=lambda state: {
         "case_report": {"evidence": {"sources": []}, "treatment": {}},
         "diagnosis": {"crop": "Tomato", "disease": "healthy"},
