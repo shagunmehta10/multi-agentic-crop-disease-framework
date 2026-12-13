@@ -2,26 +2,25 @@
 
 AgroMultiAgent is a research prototype that predicts crop-disease classes from the approved PlantVillage image dataset, retrieves reviewed agricultural evidence, and applies a conservative treatment-safety gate. The current workflow is **dataset-driven automation**: the dashboard processes approved images already stored in the backend dataset directory; it does not require a new image upload for each run.
 
-> **Research status:** The project is being migrated from an image-upload-first prototype. The PlantVillage MobileNetV2 baseline previously achieved 94.67% accuracy on its held-out PlantVillage test split. This is not field accuracy. The current classifier is limited to the 38 PlantVillage classes and must not be described as a validated all-crop or field-ready diagnostic system.
+ > **Research status:** The PlantVillage MobileNetV2 baseline previously achieved 94.67% accuracy on its held-out PlantVillage test split. This is not field accuracy. The current classifier is limited to the 38 PlantVillage classes and must not be described as a validated all-crop or field-ready diagnostic system.
 
 ## Current architecture
 
 ```text
-Approved local datasets (CSV / JSON)
+Approved PlantVillage image dataset
               |
-      Dataset ingestion
-      schema + quality scan
+         Vision Agent
+     MobileNetV2 classifier
               |
-       Disease analysis
-      crop/disease coverage
+     crop + disease prediction
               |
-        Reasoning stage
-   available evidence + gaps
+       Reasoning Agent
+   reviewed agricultural evidence
               |
-       Treatment stage
-  conservative expert-review gate
+       Treatment Agent
+    independent safety gate
               |
-       Dashboard + source history
+       Dashboard + case history
 ```
 
 The current LangGraph workflow runs three stages: Vision → Evidence/Reasoning → Treatment safety. The Monitoring Agent is intentionally deferred. It does not infer missing soil/weather values, join unrelated records, generate pesticide dosages, or claim treatment effectiveness.
@@ -43,7 +42,7 @@ Put approved tabular CSV or JSON files under `data/datasets/` on the backend. Do
 - Temperature, humidity and rainfall
 - Soil pH, moisture, type, nitrogen, phosphorus and potassium
 
-The scanner inspects files and reports fields it can identify. It does not automatically combine separate datasets. A valid spatial/time join must be designed and checked first.
+The CSV/JSON scanner is a separate descriptive catalogue only; it does not train the classifier, select a prediction model, or feed weather/soil values into disease prediction. It does not automatically combine separate datasets.
 
 Set `CROP_DISEASE_DATASET_DIR` if the dataset directory is outside the default `data/datasets` path.
 
