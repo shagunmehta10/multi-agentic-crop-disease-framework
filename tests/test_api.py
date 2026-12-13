@@ -331,3 +331,51 @@ def test_cors_allows_only_the_agromind_dashboard_origin():
         },
     )
     assert "access-control-allow-origin" not in denied.headers
+
+
+
+def test_case_image_serves_only_a_saved_approved_dataset_image(monkeypatch, tmp_path):
+    import crop_disease.api as api
+
+    image = tmp_path / "Tomato___Early_blight" / "leaf.jpg"
+    image.parent.mkdir()
+    image.write_bytes(b"\xff\xd8\xffsample")
+    monkeypatch.setattr(api, "DEFAULT_IMAGE_DATASET_DIR", tmp_path)
+    monkeypatch.setattr(api, "discover_dataset_images", lambda: [image])
+    monkeypatch.setattr(api, "get_case", lambda case_id: {
+        "id": case_id,
+        "report": {"context": {"dataset_source": str(image)}},
+    })
+
+    response = client.get("/cases/sample-case/image")
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("image/jpeg")
+    assert response.content == b"\xff\xd8\xffsample"
+
+
+def test_case_image_rejects_paths_outside_approved_dataset(monkeypatch, tmp_path):
+    import crop_disease.api as api
+
+    outside = tmp_path / "outside.jpg"
+    outside.write_bytes(b"not-approved")
+    dataset = tmp_path / "dataset"
+    dataset.mkdir()
+    monkeypatch.setattr(api, "DEFAULT_IMAGE_DATASET_DIR", dataset)
+    monkeypatch.setattr(api, "discover_dataset_images", lambda: [])
+    monkeypatch.setattr(api, "get_case", lambda case_id: {
+        "id": case_id,
+        "report": {"context": {"dataset_source": str(outside)}},
+    })
+
+    response = client.get("/cases/sample-case/image")
+    assert response.status_code == 404
+
+
+def test_case_image_returns_not_found_when_report_has_no_image(monkeypatch):
+    import crop_disease.api as api
+
+    monkeypatch.setattr(api, "get_case", lambda case_id: {
+        "id": case_id, "report": {"context": {}}
+    })
+    response = client.get("/cases/sample-case/image")
+    assert response.status_code == 404
