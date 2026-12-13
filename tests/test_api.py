@@ -153,3 +153,21 @@ def test_manual_farmer_updates_are_disabled_until_monitoring_phase():
     )
     assert response.status_code == 410
     assert "monitoring is deferred" in response.json()["detail"].lower()
+
+
+
+def test_workflow_run_does_not_claim_database_connected_when_check_fails(monkeypatch):
+    import crop_disease.api as api
+
+    monkeypatch.setattr(api, "run_dataset_vision_batch", lambda limit, offset=0: {
+        "status": "completed", "images_processed": 0, "limit": limit,
+        "offset": offset, "results": [],
+    })
+    monkeypatch.setattr(api, "database_is_connected", lambda: False)
+
+    response = client.post("/workflow/run?limit=1")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["database_status"]["connected"] is False
+    assert payload["database_status"]["saved_cases_returned"] == 0
+    assert payload["case_history"] == []
