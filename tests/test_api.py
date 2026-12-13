@@ -32,6 +32,9 @@ def test_workflow_status_uses_dataset_images_and_three_agents():
     assert payload["agents"] == ["vision", "reasoning", "treatment"]
     assert payload["monitoring_mode"] == "deferred"
     assert payload["monitoring_deferred"] is True
+    assert "workflow_ready" in payload
+    assert "workflow_blockers" in payload
+    assert payload["model_artifacts"]["verification_scope"].startswith("non_empty_files")
 
 
 def test_old_image_upload_and_weather_alias_routes_are_removed():
@@ -285,3 +288,24 @@ def test_workflow_status_rejects_empty_model_and_invalid_class_mapping(monkeypat
     assert payload["model_artifacts"]["runtime"] is None
     assert payload["model_artifacts"]["class_names_available"] is False
     assert payload["model_artifacts"]["class_count"] == 0
+
+
+def test_workflow_status_does_not_call_images_ready_without_model(monkeypatch, tmp_path):
+    import crop_disease.api as api
+
+    image = tmp_path / "Tomato___Early_blight" / "leaf.jpg"
+    image.parent.mkdir()
+    image.write_bytes(b"image")
+    monkeypatch.setattr(api, "database_is_connected", lambda: False)
+    monkeypatch.setattr(api, "discover_dataset_images", lambda: [image])
+    monkeypatch.setattr(api, "_model_paths", lambda: (tmp_path / "missing.keras", tmp_path / "missing.json"))
+    monkeypatch.setattr(api, "_onnx_model_path", lambda: tmp_path / "missing.onnx")
+
+    response = client.get("/workflow/status")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["dataset_images_available"] == 1
+    assert payload["dataset_image_status"] == "blocked_model_artifacts"
+    assert payload["dataset_image_bootstrap"] == "available"
+    assert payload["workflow_ready"] is False
+    assert any("Model files" in item for item in payload["workflow_blockers"])
