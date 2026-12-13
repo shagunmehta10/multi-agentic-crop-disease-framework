@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from crop_disease import __version__
 from crop_disease.services.database import (
-    get_case, list_cases, list_processed_dataset_sources,
+    count_cases, get_case, list_cases, list_processed_dataset_sources,
 )
 from crop_disease.services.runtime_memory import memory_status
 from crop_disease.services.dataset_catalog import inspect_dataset_directory, analyse_datasets
@@ -167,7 +167,7 @@ def workflow_run(limit: int = Query(default=5, ge=1, le=25), offset: int = Query
 def diagnosis_history(limit: int = Query(default=100, ge=1, le=100), offset: int = Query(default=0, ge=0)):
     items = list_cases(limit + 1, offset)
     has_more = len(items) > limit
-    return {"items": items[:limit], "limit": limit, "offset": offset, "has_more": has_more}
+    return {"items": items[:limit], "limit": limit, "offset": offset, "has_more": has_more, "total": count_cases()}
 
 
 @app.post("/cases/{case_id}/feedback", tags=["history"])
