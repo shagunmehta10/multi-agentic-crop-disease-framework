@@ -9,8 +9,6 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
-    env:
-      CROP_DISEASE_MODEL_BASE_URL: https://br-curly-bar-biw8ogw7.storage.c-5.ap-southeast-1.aws.neon.tech/agromultiagent-models/models
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -29,4 +27,6 @@ jobs:
       - name: Run test suite
         run: python -m pytest -q
       - name: Run real ONNX and three-agent workflow smoke test
+        env:
+          CROP_DISEASE_MODEL_BASE_URL: https://br-curly-bar-biw8ogw7.storage.c-5.ap-southeast-1.aws.neon.tech/agromultiagent-models/models
         run: python scripts/smoke_test_onnx.py
