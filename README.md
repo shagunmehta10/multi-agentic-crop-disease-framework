@@ -117,7 +117,7 @@ docs/                     # Dataset and methodology documentation
 
 ## Previous image-model research
 
-The repository retains the PlantVillage MobileNetV2 experiment and ETH wheat manifest/provenance utilities as separate research assets. They are not the primary user workflow in the current automated dataset direction. See `docs/model-card-mobilenetv2.md` and `docs/eth-wheat-dataset-integration.md`.
+Archived model and dataset integration notes are retained for research history only. They are not downloaded, loaded, or used by the active prediction workflow. The only active image dataset is PlantVillage. See `docs/model-card-mobilenetv2.md` for the model's limits.
 
 ## License
 
@@ -131,4 +131,6 @@ Project source code: MIT. Dataset terms and licences remain separate.
 - API health endpoint: https://agromultiagent.onrender.com/health
 - API documentation: https://agromultiagent.onrender.com/docs
 - The live Vercel/Render deployment still uses `main`. Dataset-only backend and dashboard fixes are being reviewed in PR #3 and have not been merged or deployed.
+- Render's health-check path is currently unset; configure it as `/health` in the Render service settings before deploying the reviewed branch.
+- The `DATABASE_URL` and `CROP_DISEASE_MODEL_BASE_URL` variable names are configured on Render, but their secret values and live connectivity are not exposed to repository checks. Confirm the database connection and model artifact download from the deployed readiness/workflow response after deployment.
 - This is a live research prototype, not a completed field-ready diagnostic service. Model weights and runtime images are not committed to Git; the deployed service must retrieve its matching model artifacts and provision a manifest-approved smoke-test sample. External evaluation datasets are intentionally excluded from active prediction. The three-agent pipeline must not be described as field-validated.
