@@ -16,17 +16,13 @@ const evidenceLabel = (value) => ({
 }[value] || label(value));
 const datasetPurpose = (dataset) => ({
   plantvillage:"Leaf photos used by the existing image model",
-  india_data_gov:"Government data portal",
   icar_guidance:"Official crop and disease information",
-  soil_health_card:"Soil test information · access needs checking",
-  imd:"Official India weather information",
   cabi_plantwiseplus:"Crop care guides · each guide needs review",
 }[dataset.id] || (Array.isArray(dataset.role) ? dataset.role.map(label).join(" · ") : "Agriculture information source"));
 const datasetStatus = (value) => ({
   used_for_existing_baseline:"Used for the existing image model",
   knowledge_source_not_training_dataset:"Official agriculture information",
   authoritative_retrieval_source_manual_ingestion_and_rights_review_required:"Trusted source library · guides need review",
-  official_dataset_download_and_file_validation_required:"Official image set · files need checking",
 }[value] || label(value));
 const prettyDate = (value) => {
   if (!value) return "Date not recorded";
