@@ -17,7 +17,6 @@ from crop_disease.services.database import (
     list_processed_dataset_sources,
 )
 from crop_disease.services.runtime_memory import memory_status
-from crop_disease.services.weather import fetch_nasa_power_daily, WeatherDataError
 from crop_disease.services.dataset_catalog import inspect_dataset_directory, analyse_datasets
 from crop_disease.workflow import DEFAULT_IMAGE_DATASET_DIR, discover_dataset_images, run_dataset_vision_batch
 from crop_disease.agents.monitoring import monitoring_agent
@@ -66,7 +65,6 @@ def api_root():
             "dataset_analysis": "POST /datasets/analyse",
             "run_three_agents": "POST /workflow/run",
             "case_history": "GET /cases",
-            "weather_daily": "GET /weather/power/daily",
         },
     }
 
@@ -118,9 +116,9 @@ def workflow_status():
     return {
         "mode": "automated_dataset_multi_agent",
         "image_upload_required": False,
-        "external_weather_api": True,
-        "weather_provider": "NASA POWER Daily API",
-        "weather_monitoring_requires_verified_coordinates": True,
+        "data_context_mode": "approved_local_datasets_only",
+        "external_weather_api": False,
+        "weather_provider": None,
         "dataset_directory": catalog["directory"],
         "dataset_files": catalog["total_files"],
         "dataset_image_directory": str(DEFAULT_IMAGE_DATASET_DIR),
@@ -134,22 +132,6 @@ def workflow_status():
         "manual_farmer_update_required": False,
         "evidence_metrics": _evidence_metrics(),
     }
-
-
-@app.get("/weather/power/daily", tags=["weather"])
-def weather_power_daily(
-    latitude: float = Query(..., ge=-90, le=90),
-    longitude: float = Query(..., ge=-180, le=180),
-    start: date | None = Query(default=None),
-    end: date | None = Query(default=None),
-):
-    """Return dated NASA POWER meteorological observations for a verified point."""
-    try:
-        return fetch_nasa_power_daily(latitude, longitude, start=start, end=end)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    except WeatherDataError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
 @app.get("/datasets", tags=["datasets"])
