@@ -122,3 +122,37 @@ def test_dataset_discovery_prioritizes_distinct_crop_families(tmp_path):
     crops = [path.parent.name.split("___", 1)[0] for path in selected]
 
     assert crops == ["Apple", "Blueberry", "Corn"]
+
+
+def test_production_dataset_discovery_rejects_loose_unmanifested_images(tmp_path, monkeypatch):
+    import crop_disease.workflow as workflow_module
+
+    image = tmp_path / "Tomato___Late_blight" / "loose.jpg"
+    image.parent.mkdir()
+    image.write_bytes(b"not-an-approved-dataset-image")
+    monkeypatch.setattr(workflow_module, "DEFAULT_IMAGE_DATASET_DIR", tmp_path)
+
+    assert workflow_module.discover_dataset_images() == []
+
+
+def test_production_dataset_discovery_accepts_only_manifest_listed_plantvillage_files(tmp_path, monkeypatch):
+    import json
+    import crop_disease.workflow as workflow_module
+
+    approved = tmp_path / "Tomato___Late_blight" / "pv_test_000001.jpg"
+    unapproved = tmp_path / "Tomato___Late_blight" / "extra.jpg"
+    approved.parent.mkdir()
+    approved.write_bytes(b"approved test image")
+    unapproved.write_bytes(b"unlisted image")
+    manifest = {
+        "dataset": bootstrap.DATASET_ID,
+        "revision": bootstrap.DATASET_REVISION,
+        "source_split": "test metadata field; only held-out rows are selected",
+        "use": "research_prototype_smoke_test_only_not_independent_accuracy_validation",
+        "selected_files": [str(approved)],
+        "class_names_matched": ["Tomato___Late_blight"],
+    }
+    (tmp_path / "dataset_manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    monkeypatch.setattr(workflow_module, "DEFAULT_IMAGE_DATASET_DIR", tmp_path)
+
+    assert workflow_module.discover_dataset_images() == [approved]
