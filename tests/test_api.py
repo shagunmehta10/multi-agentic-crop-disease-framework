@@ -221,3 +221,45 @@ def test_workflow_status_reports_model_artifact_readiness(monkeypatch, tmp_path)
     assert payload["model_artifacts"]["ready"] is True
     assert payload["model_artifacts"]["runtime"] == "onnx"
     assert payload["model_artifacts"]["class_names_available"] is True
+
+
+
+def test_workflow_status_distinguishes_empty_tabular_catalogue_from_image_dataset(monkeypatch, tmp_path):
+    import crop_disease.api as api
+
+    monkeypatch.setattr(api, "inspect_dataset_directory", lambda: {
+        "directory": str(tmp_path), "available": True, "total_files": 0, "datasets": []
+    })
+    monkeypatch.setattr(api, "discover_dataset_images", lambda: [])
+    monkeypatch.setattr(api, "database_is_connected", lambda: False)
+    monkeypatch.setattr(api, "_model_paths", lambda: (tmp_path / "model.keras", tmp_path / "classes.json"))
+    monkeypatch.setattr(api, "_onnx_model_path", lambda: tmp_path / "model.onnx")
+
+    response = client.get("/workflow/status")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["dataset_files"] == 0
+    assert payload["dataset_catalog_status"] == "empty"
+    assert payload["dataset_image_status"] == "blocked_model_artifacts"
+    assert payload["dataset_image_bootstrap"] == "not_ready"
+    assert payload["external_weather_api"] is False
+    assert payload["weather_provider"] is None
+
+
+def test_workflow_status_marks_image_bootstrap_when_model_artifacts_exist(monkeypatch, tmp_path):
+    import crop_disease.api as api
+
+    model = tmp_path / "model.onnx"
+    classes = tmp_path / "class_names.json"
+    model.write_bytes(b"model")
+    classes.write_text('["Tomato___Early_blight"]', encoding="utf-8")
+    monkeypatch.setattr(api, "database_is_connected", lambda: False)
+    monkeypatch.setattr(api, "discover_dataset_images", lambda: [])
+    monkeypatch.setattr(api, "_model_paths", lambda: (tmp_path / "model.keras", classes))
+    monkeypatch.setattr(api, "_onnx_model_path", lambda: model)
+
+    response = client.get("/workflow/status")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["dataset_image_status"] == "pending_bootstrap"
+    assert payload["dataset_image_bootstrap"] == "automatic_on_workflow_run"
