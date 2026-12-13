@@ -156,3 +156,25 @@ def test_production_dataset_discovery_accepts_only_manifest_listed_plantvillage_
     monkeypatch.setattr(workflow_module, "DEFAULT_IMAGE_DATASET_DIR", tmp_path)
 
     assert workflow_module.discover_dataset_images() == [approved]
+
+
+def test_production_dataset_discovery_rejects_manifest_with_missing_selected_file(tmp_path, monkeypatch):
+    import json
+    import crop_disease.workflow as workflow_module
+
+    existing = tmp_path / "Tomato___Late_blight" / "present.jpg"
+    existing.parent.mkdir()
+    existing.write_bytes(b"present")
+    missing = existing.parent / "missing.jpg"
+    manifest = {
+        "dataset": bootstrap.DATASET_ID,
+        "revision": bootstrap.DATASET_REVISION,
+        "source_split": "test metadata field; only held-out rows are selected",
+        "use": "research_prototype_smoke_test_only_not_independent_accuracy_validation",
+        "selected_files": [str(existing), str(missing)],
+        "class_names_matched": ["Tomato___Late_blight"],
+    }
+    (tmp_path / "dataset_manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    monkeypatch.setattr(workflow_module, "DEFAULT_IMAGE_DATASET_DIR", tmp_path)
+
+    assert workflow_module.discover_dataset_images() == []
