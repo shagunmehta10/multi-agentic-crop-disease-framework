@@ -286,6 +286,9 @@ def diagnosis_case_image(case_id: str):
     except (OSError, ValueError):
         raise HTTPException(status_code=404, detail="The sample image is not in the approved dataset.")
 
+    if image_path.suffix.lower() not in {".jpg", ".jpeg", ".png", ".webp"}:
+        raise HTTPException(status_code=404, detail="The sample image is not in the approved dataset.")
+
     filename = image_path.name
     is_bootstrap_image = (
         len(relative_path.parts) == 2
@@ -294,12 +297,13 @@ def diagnosis_case_image(case_id: str):
         and filename.endswith(".jpg")
         and filename[8:-4].isdigit()
     )
-    if not is_bootstrap_image:
-        raise HTTPException(status_code=404, detail="The sample image is not in the approved dataset.")
 
     try:
+        # First serve any existing image that is already in the approved
+        # dataset inventory. Existing source images do not have to use the
+        # pv_test_ naming convention.
         allowed_paths = {Path(path).resolve(strict=True) for path in discover_dataset_images()}
-        if image_path not in allowed_paths:
+        if image_path not in allowed_paths and is_bootstrap_image:
             with _IMAGE_RESTORE_LOCK:
                 # Another request may have restored the sample while this one waited.
                 allowed_paths = {Path(path).resolve(strict=True) for path in discover_dataset_images()}
@@ -322,7 +326,7 @@ def diagnosis_case_image(case_id: str):
             detail="The approved sample image could not be restored. Please try again later.",
         ) from exc
 
-    if image_path not in allowed_paths or image_path.suffix.lower() not in {".jpg", ".jpeg", ".png", ".webp"}:
+    if image_path not in allowed_paths:
         raise HTTPException(status_code=404, detail="The sample image is not in the approved dataset.")
     media_type = mimetypes.guess_type(image_path.name)[0] or "application/octet-stream"
     return FileResponse(image_path, media_type=media_type, filename=image_path.name, content_disposition_type="inline")
