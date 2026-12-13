@@ -169,7 +169,7 @@ function renderCaseDetail(item) {
   const severity = diagnosis.severity_assessment || { level: "unknown", affected_area_percent: null };
   const severityLevel = ["low", "moderate", "high"].includes(String(severity.level).toLowerCase()) ? String(severity.level).toLowerCase() : "unknown";
   const severityText = severityLevel === "unknown" ? "Not estimated" : severityLevel[0].toUpperCase() + severityLevel.slice(1);
-  const severityPercent = Number.isFinite(Number(severity.affected_area_percent)) ? Number(severity.affected_area_percent).toFixed(1) + "% possible discolouration" : "Insufficient visual evidence";
+  const severityPercent = severity.affected_area_percent !== null && severity.affected_area_percent !== undefined && Number.isFinite(Number(severity.affected_area_percent)) ? Number(severity.affected_area_percent).toFixed(1) + "% possible discolouration" : "Insufficient visual evidence";
   const isHealthy = String(disease).toLowerCase().includes("healthy");
   const treatmentStatus = String(treatment.status || treatment.treatment_status || treatment.plan?.status || "").toLowerCase();
   const isBlocked = treatmentStatus.includes("blocked") || Boolean(treatment.reason);
