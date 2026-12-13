@@ -35,7 +35,7 @@ const trendLabel = (value) => ({
   reassessment_required:"Needs expert review", follow_up_recorded:"Update saved"
 }[value] || label(value));
 
-async function request(path, options = {}) {
+async function requestOnce(path, options = {}) {
   const { timeoutMs = 120000, ...fetchOptions } = options;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
@@ -63,13 +63,23 @@ async function request(path, options = {}) {
 }
 
 
+async function request(path, options = {}) {
+  const method = String(options.method || "GET").toUpperCase();
+  // Retry safe reads after Render cold starts or transient 5xx responses.
+  // Never automatically retry POST requests because the server may still be processing them.
+  if (method === "GET" || method === "HEAD") {
+    return requestWithRetry(path, { attempts: options.attempts ?? 3, ...options });
+  }
+  return requestOnce(path, options);
+}
+
 async function requestWithRetry(path, options = {}) {
   const attempts = options.attempts ?? 3;
   const { attempts: _attempts, baseDelayMs = 2500, ...requestOptions } = options;
   let lastError;
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     try {
-      return await request(path, { timeoutMs: 100000, ...requestOptions });
+      return await requestOnce(path, { timeoutMs: 100000, ...requestOptions });
     } catch (error) {
       lastError = error;
       const retryable = !error.status || error.status >= 500;
