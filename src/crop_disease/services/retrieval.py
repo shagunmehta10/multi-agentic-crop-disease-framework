@@ -42,6 +42,20 @@ def validate_document(document: dict[str, Any]) -> bool:
 
 
 
+
+def load_documents(path: Path = DEFAULT_KNOWLEDGE_PATH) -> list[dict[str, Any]]:
+    """Load only valid, curated agricultural evidence records from JSON."""
+    if not path.is_file():
+        return []
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(payload, list):
+        raise ValueError("Agricultural knowledge base must be a JSON list.")
+    return [
+        item for item in payload
+        if isinstance(item, dict) and validate_document(item)
+    ]
+
+
 def _document_text(document: dict[str, Any]) -> str:
     return " ".join(
         str(document.get(field, ""))
