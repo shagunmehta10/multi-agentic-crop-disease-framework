@@ -14,11 +14,13 @@ from crop_disease.services.database import (
     count_cases, database_backend, database_is_connected, get_case, list_cases, list_processed_dataset_sources,
 )
 from crop_disease.services.runtime_memory import memory_status
+from crop_disease.services.image_dataset_bootstrap import bootstrap_plantvillage_test_sample
 from crop_disease.services.dataset_catalog import inspect_dataset_directory, analyse_datasets
 from crop_disease.workflow import DEFAULT_IMAGE_DATASET_DIR, discover_dataset_images, run_dataset_vision_batch
 from crop_disease.agents.vision import _load_class_names, _model_paths, _onnx_model_path
 
 _WORKFLOW_LOCK = Lock()
+_IMAGE_RESTORE_LOCK = Lock()
 
 app = FastAPI(
     title="AgroMultiAgent",
@@ -274,12 +276,52 @@ def diagnosis_case_image(case_id: str):
     if not isinstance(source, str) or not source.strip():
         raise HTTPException(status_code=404, detail="No sample image is linked to this report.")
 
+    # Render instances can restart with an empty local filesystem while report
+    # records remain durable in PostgreSQL. Restore only the exact, known
+    # PlantVillage bootstrap file referenced by this report.
     try:
-        image_path = Path(source).resolve(strict=True)
-        allowed_paths = {Path(path).resolve(strict=True) for path in discover_dataset_images()}
-        image_path.relative_to(DEFAULT_IMAGE_DATASET_DIR.resolve())
+        dataset_root = DEFAULT_IMAGE_DATASET_DIR.resolve()
+        image_path = Path(source).resolve()
+        relative_path = image_path.relative_to(dataset_root)
     except (OSError, ValueError):
-        raise HTTPException(status_code=404, detail="The sample image is no longer available.")
+        raise HTTPException(status_code=404, detail="The sample image is not in the approved dataset.")
+
+    filename = image_path.name
+    is_bootstrap_image = (
+        len(relative_path.parts) == 2
+        and "___" in relative_path.parts[0]
+        and filename.startswith("pv_test_")
+        and filename.endswith(".jpg")
+        and filename[8:-4].isdigit()
+    )
+    if not is_bootstrap_image:
+        raise HTTPException(status_code=404, detail="The sample image is not in the approved dataset.")
+
+    try:
+        allowed_paths = {Path(path).resolve(strict=True) for path in discover_dataset_images()}
+        if image_path not in allowed_paths:
+            with _IMAGE_RESTORE_LOCK:
+                # Another request may have restored the sample while this one waited.
+                allowed_paths = {Path(path).resolve(strict=True) for path in discover_dataset_images()}
+                if image_path not in allowed_paths:
+                    _, class_path = _model_paths()
+                    if not class_path.is_file():
+                        raise HTTPException(status_code=503, detail="The approved sample image is temporarily unavailable.")
+                    class_names = _load_class_names(class_path)
+                    bootstrap_plantvillage_test_sample(
+                        DEFAULT_IMAGE_DATASET_DIR, class_names, limit=25
+                    )
+                    allowed_paths = {Path(path).resolve(strict=True) for path in discover_dataset_images()}
+        image_path = image_path.resolve(strict=True)
+        image_path.relative_to(dataset_root)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="The approved sample image could not be restored. Please try again later.",
+        ) from exc
+
     if image_path not in allowed_paths or image_path.suffix.lower() not in {".jpg", ".jpeg", ".png", ".webp"}:
         raise HTTPException(status_code=404, detail="The sample image is not in the approved dataset.")
     media_type = mimetypes.guess_type(image_path.name)[0] or "application/octet-stream"
