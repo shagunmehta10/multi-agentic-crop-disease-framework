@@ -5,6 +5,8 @@ from pathlib import Path
 from threading import Lock
 
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import FileResponse
+import mimetypes
 from fastapi.middleware.cors import CORSMiddleware
 
 from crop_disease import __version__
@@ -259,6 +261,30 @@ def submit_case_feedback(case_id: str):
         status_code=410,
         detail="Manual farmer updates are disabled in this phase. Automated monitoring is deferred.",
     )
+
+@app.get("/cases/{case_id}/image", tags=["history"])
+def diagnosis_case_image(case_id: str):
+    """Serve only the approved dataset image attached to this saved report."""
+    case = get_case(case_id)
+    if case is None:
+        raise HTTPException(status_code=404, detail="Case not found.")
+    report = case.get("report") or {}
+    context = report.get("context") if isinstance(report, dict) else {}
+    source = context.get("dataset_source") if isinstance(context, dict) else None
+    if not isinstance(source, str) or not source.strip():
+        raise HTTPException(status_code=404, detail="No sample image is linked to this report.")
+
+    try:
+        image_path = Path(source).resolve(strict=True)
+        allowed_paths = {Path(path).resolve(strict=True) for path in discover_dataset_images()}
+        image_path.relative_to(DEFAULT_IMAGE_DATASET_DIR.resolve())
+    except (OSError, ValueError):
+        raise HTTPException(status_code=404, detail="The sample image is no longer available.")
+    if image_path not in allowed_paths or image_path.suffix.lower() not in {".jpg", ".jpeg", ".png", ".webp"}:
+        raise HTTPException(status_code=404, detail="The sample image is not in the approved dataset.")
+    media_type = mimetypes.guess_type(image_path.name)[0] or "application/octet-stream"
+    return FileResponse(image_path, media_type=media_type, filename=image_path.name)
+
 
 @app.get("/cases/{case_id}", tags=["history"])
 def diagnosis_case(case_id: str):
