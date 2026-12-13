@@ -131,6 +131,6 @@ Project source code: MIT. Dataset terms and licences remain separate.
 - API health endpoint: https://agromultiagent.onrender.com/health
 - API documentation: https://agromultiagent.onrender.com/docs
 - The live Vercel/Render deployment still uses `main`. Dataset-only backend and dashboard fixes are being reviewed in PR #3 and have not been merged or deployed.
-- Render's health-check path is currently unset; configure it as `/health` in the Render service settings before deploying the reviewed branch.
-- The `DATABASE_URL` and `CROP_DISEASE_MODEL_BASE_URL` variable names are configured on Render, but their secret values and live connectivity are not exposed to repository checks. Confirm the database connection and model artifact download from the deployed readiness/workflow response after deployment.
+- Render's health-check path is configured as `/health`. Render is still configured to deploy `main`; the dataset-only backend fixes remain on `fix/backend-dataset-only` pending review and release.
+- The `DATABASE_URL` and `CROP_DISEASE_MODEL_BASE_URL` variable names are configured on Render, but their secret values and live connectivity are not exposed to repository checks. Confirm PostgreSQL connectivity, ONNX/class-name availability, and image bootstrap through the workflow status and a controlled smoke test before production promotion.
 - This is a live research prototype, not a completed field-ready diagnostic service. Model weights and runtime images are not committed to Git; the deployed service must retrieve its matching model artifacts and provision a manifest-approved smoke-test sample. External evaluation datasets are intentionally excluded from active prediction. The three-agent pipeline must not be described as field-validated.
