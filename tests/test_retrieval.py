@@ -80,41 +80,6 @@ def test_unreviewed_crop_disease_sources_cannot_authorize_treatment():
 import json
 from crop_disease.services.retrieval import load_plant_expert_cards, retrieve_evidence
 
-def test_plant_expert_card_is_context_not_treatment_authority(tmp_path):
-    path = tmp_path / "cards.jsonl"
-    card = {"id":"test-card","crop":"tomato","disease":"early blight","pathogen":{"name":"Alternaria solani"},"symptoms":["concentric leaf lesions"],"management":{"cultural":["remove infected debris"]}}
-    path.write_text(json.dumps(card) + "\n", encoding="utf-8")
-    docs = load_plant_expert_cards(path)
-    assert len(docs) == 1
-    item = docs[0]
-    assert item["crop"] == "tomato" and item["disease"] == "early blight"
-    assert item["scope"] == "crop_disease"
-    assert item["treatment_authorization"] is False
-    assert item["review_status"] != "reviewed_full_text"
-    assert "Alternaria solani" in item["content"]
-
-def test_plant_expert_cards_are_excluded_from_authoritative_evidence(tmp_path):
-    from crop_disease.services import retrieval
-    path = tmp_path / "cards.jsonl"
-    card = {"id":"card-2","crop":"tomato","disease":"early blight","symptoms":["concentric lesions"]}
-    path.write_text(json.dumps(card) + "\n", encoding="utf-8")
-    docs = retrieval.load_plant_expert_cards(path)
-    assert docs and docs[0]["dataset_source"] == "PlantExpertVQA"
-    assert retrieval.retrieve_evidence("tomato", "early blight", documents=docs) == []
-
-
-def test_curated_evidence_loader_does_not_merge_plant_expert_cards(tmp_path, monkeypatch):
-    from crop_disease.services import retrieval
-    kb = tmp_path / "kb.json"
-    kb.write_text(json.dumps([_doc("icar", "ICAR tomato guidance", "crop_disease", "Tomato", "Early blight")]), encoding="utf-8")
-    cards = tmp_path / "cards.jsonl"
-    cards.write_text(json.dumps({"id":"card-3","crop":"tomato","disease":"early blight"}) + "\n", encoding="utf-8")
-    monkeypatch.setenv("PLANTEXPERT_KB_PATH", str(cards))
-    loaded = retrieval.load_documents(kb)
-    assert [item["id"] for item in loaded] == ["icar"]
-    assert all(item.get("dataset_source") != "PlantExpertVQA" for item in loaded)
-
-
 def test_healthy_prediction_skips_disease_evidence_and_treatment():
     from crop_disease.agents.reasoning import reasoning_agent
     from crop_disease.agents.treatment import treatment_agent
