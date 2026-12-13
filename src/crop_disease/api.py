@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from crop_disease import __version__
 from crop_disease.services.database import (
-    count_cases, database_is_connected, get_case, list_cases, list_processed_dataset_sources,
+    count_cases, database_backend, database_is_connected, get_case, list_cases, list_processed_dataset_sources,
 )
 from crop_disease.services.runtime_memory import memory_status
 from crop_disease.services.dataset_catalog import inspect_dataset_directory, analyse_datasets
@@ -158,8 +158,11 @@ def workflow_run(limit: int = Query(default=5, ge=1, le=25), offset: int = Query
         except Exception:
             database_connected = False
             payload["case_history"] = []
+        backend = database_backend()
         payload["database_status"] = {
             "connected": database_connected,
+            "backend": backend,
+            "durable_across_service_restarts": backend == "postgresql",
             "saved_cases_returned": len(payload["case_history"]),
         }
         payload["memory_status"] = memory_status()
