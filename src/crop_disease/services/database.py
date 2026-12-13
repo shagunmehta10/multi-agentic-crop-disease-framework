@@ -314,6 +314,15 @@ def list_cases(limit: int = 50, offset: int = 0) -> list[dict[str, Any]]:
     return result
 
 
+
+def count_cases() -> int:
+    """Return the total number of saved reports independently of pagination."""
+    init_database()
+    with _connect() as connection:
+        row = connection.execute("SELECT COUNT(*) AS total FROM diagnosis_cases").fetchone()
+    return int(row["total"] if row else 0)
+
+
 def get_case(case_id: str) -> dict[str, Any] | None:
     init_database()
     placeholder = "%s" if _database_url() else "?"
