@@ -115,9 +115,9 @@ tests/                    # API and workflow tests
 docs/                     # Dataset and methodology documentation
 ```
 
-## Previous image-model research
+## Model documentation
 
-Archived model and dataset integration notes are retained for research history only. They are not downloaded, loaded, or used by the active prediction workflow. The only active image dataset is PlantVillage. See `docs/model-card-mobilenetv2.md` for the model's limits.
+The active model's training, evaluation limits, and provenance are documented in `docs/vision-training.md` and `docs/model-card-mobilenetv2.md`. Inactive PlantDoc and ETH wheat evaluation guides were removed because their workflows and referenced scripts are not part of this repository's supported implementation.
 
 ## License
 
