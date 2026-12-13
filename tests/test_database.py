@@ -98,3 +98,20 @@ def test_count_cases_is_independent_of_page_size(monkeypatch, tmp_path):
         save_case({"status": "saved", "diagnosis": {"crop": "Tomato", "disease": f"Disease {index}"}})
     assert len(list_cases(limit=2, offset=0)) == 2
     assert count_cases() == 5
+
+
+def test_case_report_image_bytes_are_persisted_and_retrievable(monkeypatch, tmp_path):
+    from crop_disease.services.database import get_case_image
+
+    monkeypatch.setenv("CROP_DISEASE_DB_PATH", str(tmp_path / "case-images.sqlite3"))
+    image = b"\\xff\\xd8\\xffdurable-report-image"
+    report = {
+        "status": "saved",
+        "diagnosis": {"crop": "Tomato", "disease": "Early blight"},
+        "context": {"dataset_source": "Tomato___Early_blight/pv_test_1.jpg"},
+    }
+
+    saved = save_case(report, image_bytes=image)
+
+    assert get_case(saved["id"])["report"] == report
+    assert get_case_image(saved["id"]) == (image, "image/jpeg")
