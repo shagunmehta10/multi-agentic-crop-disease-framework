@@ -115,3 +115,22 @@ def test_experimental_severity_returns_unknown_for_unusable_image(tmp_path):
     result = _estimate_experimental_severity(str(path))
     assert result["level"] == "unknown"
     assert result["affected_area_percent"] is None
+
+def test_experimental_severity_detects_dark_black_rot_like_spots(tmp_path):
+    from PIL import Image, ImageDraw
+    from crop_disease.agents.vision import _estimate_experimental_severity
+
+    image = Image.new("RGB", (180, 180), "white")
+    draw = ImageDraw.Draw(image)
+    draw.ellipse((20, 48, 160, 132), fill=(45, 135, 45))
+    draw.ellipse((70, 70, 100, 100), fill=(18, 18, 18))
+    path = tmp_path / "leaf_with_dark_spot.png"
+    image.save(path)
+
+    result = _estimate_experimental_severity(str(path))
+    assert result["level"] in {"low", "moderate", "high"}
+    assert result["affected_area_percent"] > 0
+    assert result["status"] == "estimated"
+    assert result["validated"] is False
+
+
