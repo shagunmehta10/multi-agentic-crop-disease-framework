@@ -63,7 +63,7 @@ def test_unreviewed_crop_disease_sources_cannot_authorize_treatment():
 
     card = {
         **_doc("context", "Tomato early blight knowledge card", "crop_disease", "Tomato", "Early blight"),
-        "dataset_source": "PlantExpertVQA",
+        "dataset_source": "UnreviewedDataset",
         "treatment_authorization": False,
         "review_status": "dataset_expert_review_reported_card_level_local_review_pending",
     }
@@ -76,9 +76,6 @@ def test_unreviewed_crop_disease_sources_cannot_authorize_treatment():
     assert result["treatment_plan"]["draft"] is None
     assert result["treatment_plan"]["requires_expert_review"] is True
 
-
-import json
-from crop_disease.services.retrieval import load_plant_expert_cards, retrieve_evidence
 
 def test_healthy_prediction_skips_disease_evidence_and_treatment():
     from crop_disease.agents.reasoning import reasoning_agent
