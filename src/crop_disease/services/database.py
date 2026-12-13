@@ -126,7 +126,14 @@ def list_processed_dataset_sources() -> set[str]:
                 report = json.loads(report)
             except json.JSONDecodeError:
                 continue
-        context = report.get("context") if isinstance(report, dict) else None
+        if not isinstance(report, dict):
+            continue
+        # Failed model downloads/inference attempts must remain retryable after
+        # model artifacts or input files are repaired.
+        diagnosis = report.get("diagnosis")
+        if not isinstance(diagnosis, dict) or not diagnosis.get("crop") or not diagnosis.get("disease"):
+            continue
+        context = report.get("context")
         source = context.get("dataset_source") if isinstance(context, dict) else None
         if isinstance(source, str) and source.strip():
             processed.add(os.path.normcase(os.path.abspath(source.strip())))
