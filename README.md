@@ -1,8 +1,8 @@
 # AgroMultiAgent — Automated Crop Disease Intelligence
 
-AgroMultiAgent is a research prototype for analysing approved crop and disease datasets, reviewing environmental context, and preparing evidence-aware outputs. The current development direction is **dataset-driven automation**: the dashboard does not ask a user to upload a leaf image for each run.
+AgroMultiAgent is a research prototype that predicts crop-disease classes from the approved PlantVillage image dataset, retrieves reviewed agricultural evidence, and applies a conservative treatment-safety gate. The current workflow is **dataset-driven automation**: the dashboard processes approved images already stored in the backend dataset directory; it does not require a new image upload for each run.
 
-> **Research status:** The project is being migrated from an image-upload-first prototype. The PlantVillage MobileNetV2 baseline previously achieved 94.67% accuracy on its held-out PlantVillage test split. This is not field accuracy. The new structured-data pipeline is under development and must not be described as a validated all-crop disease forecasting system.
+> **Research status:** The project is being migrated from an image-upload-first prototype. The PlantVillage MobileNetV2 baseline previously achieved 94.67% accuracy on its held-out PlantVillage test split. This is not field accuracy. The current classifier is limited to the 38 PlantVillage classes and must not be described as a validated all-crop or field-ready diagnostic system.
 
 ## Current architecture
 
