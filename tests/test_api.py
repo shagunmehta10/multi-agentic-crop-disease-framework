@@ -346,6 +346,7 @@ def test_case_image_serves_only_a_saved_approved_dataset_image(monkeypatch, tmp_
         "id": case_id,
         "report": {"context": {"dataset_source": str(image)}},
     })
+    monkeypatch.setattr(api, "get_case_image", lambda case_id: None)
 
     response = client.get("/cases/sample-case/image")
     assert response.status_code == 200
@@ -366,6 +367,7 @@ def test_case_image_rejects_paths_outside_approved_dataset(monkeypatch, tmp_path
         "id": case_id,
         "report": {"context": {"dataset_source": str(outside)}},
     })
+    monkeypatch.setattr(api, "get_case_image", lambda case_id: None)
 
     response = client.get("/cases/sample-case/image")
     assert response.status_code == 404
@@ -377,5 +379,6 @@ def test_case_image_returns_not_found_when_report_has_no_image(monkeypatch):
     monkeypatch.setattr(api, "get_case", lambda case_id: {
         "id": case_id, "report": {"context": {}}
     })
+    monkeypatch.setattr(api, "get_case_image", lambda case_id: None)
     response = client.get("/cases/sample-case/image")
     assert response.status_code == 404
