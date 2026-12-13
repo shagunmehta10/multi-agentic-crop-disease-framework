@@ -56,7 +56,7 @@ def build_case_report(state: dict[str, Any]) -> dict[str, Any]:
             key: diagnosis[key]
             for key in (
                 "class_name", "crop", "disease", "confidence",
-                "score_interpretation", "model", "dataset",
+                "score_interpretation", "model", "dataset", "severity_assessment",
             )
             if key in diagnosis
         }
