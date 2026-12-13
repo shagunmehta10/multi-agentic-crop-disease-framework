@@ -218,12 +218,15 @@ def _predict(image_path: str, model_path: Path, class_path: Path) -> tuple[str, 
 
 def _estimate_experimental_severity(image_path: str) -> dict:
     """Estimate possible lesion coverage after foreground segmentation; not validated."""
-    unknown = {
-        "level": "unknown", "affected_area_percent": None,
-        "method": "experimental_grabcut_leaf_and_hsv_lesion_segmentation",
-        "validated": False,
-        "note": "Experimental segmentation estimate only; natural leaf colours and image conditions can affect it.",
-    }
+    method = "experimental_grabcut_leaf_and_hsv_lesion_segmentation"
+
+    def not_estimated(reason: str) -> dict:
+        return {
+            "level": "unknown", "affected_area_percent": None,
+            "method": method, "validated": False,
+            "status": "not_estimated", "note": reason,
+        }
+
     try:
         import cv2
         from PIL import Image
@@ -233,7 +236,7 @@ def _estimate_experimental_severity(image_path: str) -> dict:
             rgb = np.asarray(source.convert("RGB"), dtype=np.uint8)
         height, width = rgb.shape[:2]
         if height < 20 or width < 20:
-            return unknown
+            return not_estimated("Image is too small for a reliable leaf-area estimate.")
 
         bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
         grabcut_mask = np.zeros((height, width), dtype=np.uint8)
@@ -242,7 +245,7 @@ def _estimate_experimental_severity(image_path: str) -> dict:
         rectangle = (1, 1, width - 2, height - 2)
         cv2.grabCut(
             bgr, grabcut_mask, rectangle, background_model, foreground_model,
-            4, cv2.GC_INIT_WITH_RECT,
+            5, cv2.GC_INIT_WITH_RECT,
         )
         leaf_mask = np.isin(
             grabcut_mask, (cv2.GC_FGD, cv2.GC_PR_FGD)
@@ -250,37 +253,55 @@ def _estimate_experimental_severity(image_path: str) -> dict:
 
         hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)
         hue, saturation, value = cv2.split(hsv)
-        # Remove low-saturation background pixels from the GrabCut foreground.
-        leaf_mask &= ((saturation >= 25) & (value >= 25)).astype(np.uint8)
+
+        # Keep dark pixels inside the segmented object: black-rot lesions can
+        # have very low brightness and would be lost by a saturation-only mask.
+        # Remove only bright, nearly-white background pixels.
+        near_white_background = (saturation < 18) & (value > 170)
+        leaf_mask[near_white_background] = 0
         kernel = np.ones((3, 3), dtype=np.uint8)
         leaf_mask = cv2.morphologyEx(leaf_mask, cv2.MORPH_CLOSE, kernel)
         count, labels, stats, _ = cv2.connectedComponentsWithStats(leaf_mask, 8)
         if count <= 1:
-            return unknown
+            return not_estimated("Leaf segmentation failed: no foreground leaf region was found.")
         largest_label = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
         leaf_mask = labels == largest_label
         leaf_area = int(np.count_nonzero(leaf_mask))
         if leaf_area < 100:
-            return unknown
+            return not_estimated("Leaf segmentation failed: the detected leaf region was too small.")
 
-        # OpenCV hue uses 0..179. These broad ranges flag possible red/brown/yellow pixels.
-        possible_lesions = ((hue <= 26) | (hue >= 158)) & (saturation >= 35) & (value >= 25)
-        lesion_mask = possible_lesions & leaf_mask
+        # Detect coloured lesions (red, orange, yellow and brown) plus very
+        # dark brown/black regions, which are important for diseases such as
+        # grape Black rot. This remains a colour heuristic, not a trained mask.
+        coloured_lesions = (
+            ((hue <= 35) | (hue >= 160))
+            & (saturation >= 35)
+            & (value >= 20)
+        )
+        dark_lesions = (value <= 75) & (saturation >= 12)
+        near_black_lesions = (value <= 42)
+        lesion_mask = (coloured_lesions | dark_lesions | near_black_lesions) & leaf_mask
         lesion_mask = cv2.morphologyEx(
             lesion_mask.astype(np.uint8), cv2.MORPH_OPEN, kernel
         ).astype(bool)
-        percent = round(
-            100.0 * int(np.count_nonzero(lesion_mask)) / leaf_area, 2
-        )
+
+        lesion_area = int(np.count_nonzero(lesion_mask))
+        percent = round(100.0 * lesion_area / leaf_area, 2)
         level = "low" if percent < 10 else "moderate" if percent < 25 else "high"
         return {
             "level": level, "affected_area_percent": percent,
-            "method": "experimental_grabcut_leaf_and_hsv_lesion_segmentation",
-            "validated": False,
-            "note": "Experimental estimate: GrabCut isolates a foreground leaf region and colour rules mark possible lesions. Natural leaf colours, other foreground objects and lighting can affect results.",
+            "method": method, "validated": False,
+            "status": "estimated",
+            "note": (
+                "Experimental estimate: foreground segmentation and colour rules "
+                "mark possible lesions, including dark regions. Shadows, natural "
+                "leaf colours, other objects and lighting can affect the result."
+            ),
         }
-    except Exception:
-        return unknown
+    except Exception as exc:
+        return not_estimated(
+            f"Severity processing could not complete ({type(exc).__name__})."
+        )
 
 
 def vision_agent(state: CropWorkflowState) -> CropWorkflowState:
