@@ -263,3 +263,25 @@ def test_workflow_status_marks_image_bootstrap_when_model_artifacts_exist(monkey
     payload = response.json()
     assert payload["dataset_image_status"] == "pending_bootstrap"
     assert payload["dataset_image_bootstrap"] == "automatic_on_workflow_run"
+
+
+
+def test_workflow_status_rejects_empty_model_and_invalid_class_mapping(monkeypatch, tmp_path):
+    import crop_disease.api as api
+
+    model = tmp_path / "model.onnx"
+    classes = tmp_path / "class_names.json"
+    model.write_bytes(b"")
+    classes.write_text('{"not": "a class list"}', encoding="utf-8")
+    monkeypatch.setattr(api, "database_is_connected", lambda: False)
+    monkeypatch.setattr(api, "discover_dataset_images", lambda: [])
+    monkeypatch.setattr(api, "_model_paths", lambda: (tmp_path / "model.keras", classes))
+    monkeypatch.setattr(api, "_onnx_model_path", lambda: model)
+
+    response = client.get("/workflow/status")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["model_artifacts"]["ready"] is False
+    assert payload["model_artifacts"]["runtime"] is None
+    assert payload["model_artifacts"]["class_names_available"] is False
+    assert payload["model_artifacts"]["class_count"] == 0
