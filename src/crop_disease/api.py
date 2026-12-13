@@ -12,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from crop_disease import __version__
 from crop_disease.services.database import (
     count_cases, database_backend, database_is_connected, get_case, get_case_image,
-    save_case_image, list_cases, list_processed_dataset_sources,
+    save_case_image, list_cases, list_processed_dataset_sources, update_case_report,
 )
 from crop_disease.services.runtime_memory import memory_status
 from crop_disease.services.image_dataset_bootstrap import bootstrap_plantvillage_test_sample
@@ -325,9 +325,47 @@ def diagnosis_case_image(case_id: str):
         ) from exc
 
 
+def _refresh_case_severity_if_missing(case: dict) -> dict:
+    """Recalculate missing experimental severity for an older saved dataset report."""
+    report = case.get("report")
+    if not isinstance(report, dict):
+        return case
+    diagnosis = report.get("diagnosis")
+    if not isinstance(diagnosis, dict):
+        return case
+    current = diagnosis.get("severity_assessment")
+    if isinstance(current, dict) and current.get("level") not in {None, "", "unknown"}:
+        return case
+
+    context = report.get("context")
+    source = context.get("dataset_source") if isinstance(context, dict) else None
+    if not isinstance(source, str) or not source.strip():
+        return case
+    try:
+        dataset_root = DEFAULT_IMAGE_DATASET_DIR.resolve()
+        image_path = Path(source).resolve(strict=True)
+        image_path.relative_to(dataset_root)
+        allowed_paths = {Path(path).resolve(strict=True) for path in discover_dataset_images()}
+        if image_path not in allowed_paths:
+            return case
+
+        from crop_disease.agents.vision import _estimate_experimental_severity
+        severity = _estimate_experimental_severity(str(image_path))
+        if severity.get("status") != "estimated":
+            return case
+
+        diagnosis["severity_assessment"] = severity
+        update_case_report(case["id"], report, case.get("status", "diagnosis_generated"))
+        case["report"] = report
+    except Exception:
+        # A missing/unavailable legacy image must not break report retrieval.
+        return case
+    return case
+
+
 @app.get("/cases/{case_id}", tags=["history"])
 def diagnosis_case(case_id: str):
     case = get_case(case_id)
     if case is None:
         raise HTTPException(status_code=404, detail="Case not found.")
-    return case
+    return _refresh_case_severity_if_missing(case)
