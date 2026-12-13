@@ -180,3 +180,44 @@ def test_workflow_run_does_not_claim_database_connected_when_check_fails(monkeyp
     )
     assert payload["database_status"]["saved_cases_returned"] == 0
     assert payload["case_history"] == []
+
+
+
+def test_workflow_status_remains_available_when_database_is_unavailable(monkeypatch):
+    import crop_disease.api as api
+
+    monkeypatch.setattr(api, "database_is_connected", lambda: False)
+    monkeypatch.setattr(
+        api, "list_processed_dataset_sources",
+        lambda: (_ for _ in ()).throw(AssertionError("database history must not be queried")),
+    )
+    monkeypatch.setattr(api, "discover_dataset_images", lambda: [])
+
+    response = client.get("/workflow/status")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["database_status"]["connected"] is False
+    assert payload["dataset_processed_images"] is None
+    assert payload["dataset_new_images_available"] is None
+    assert payload["dataset_image_status"] in {
+        "pending_bootstrap", "blocked_model_artifacts"
+    }
+
+
+def test_workflow_status_reports_model_artifact_readiness(monkeypatch, tmp_path):
+    import crop_disease.api as api
+
+    onnx_path = tmp_path / "model.onnx"
+    class_path = tmp_path / "class_names.json"
+    onnx_path.write_bytes(b"onnx")
+    class_path.write_text('["Tomato___Early_blight"]', encoding="utf-8")
+    monkeypatch.setattr(api, "_model_paths", lambda: (tmp_path / "model.keras", class_path))
+    monkeypatch.setattr(api, "_onnx_model_path", lambda: onnx_path)
+    monkeypatch.setattr(api, "discover_dataset_images", lambda: [])
+
+    response = client.get("/workflow/status")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["model_artifacts"]["ready"] is True
+    assert payload["model_artifacts"]["runtime"] == "onnx"
+    assert payload["model_artifacts"]["class_names_available"] is True
