@@ -101,6 +101,8 @@ def discover_dataset_images(root: str | Path | None = None, limit: int = 100000)
             for raw_path in raw_files:
                 candidate = Path(raw_path).resolve()
                 candidate.relative_to(directory.resolve())
+                if not candidate.is_file():
+                    return []
                 approved_paths.add(candidate)
         except (OSError, ValueError, TypeError):
             return []
