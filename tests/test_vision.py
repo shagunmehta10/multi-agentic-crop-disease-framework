@@ -84,3 +84,32 @@ def test_vision_agent_accepts_onnx_model_configuration(tmp_path, monkeypatch):
     result = vision_agent({"image_path": "leaf.jpg", "crop_name": "Tomato"})
     assert result["status"] == "diagnosis_generated"
     assert result["diagnosis"]["disease"] == "Early blight"
+
+
+def test_experimental_severity_estimate_is_separate_from_model_confidence(tmp_path):
+    from PIL import Image
+    from crop_disease.agents.vision import _estimate_experimental_severity
+
+    image = Image.new("RGB", (100, 100), (35, 130, 45))
+    pixels = image.load()
+    for x in range(50):
+        for y in range(100):
+            pixels[x, y] = (125, 75, 35)
+    path = tmp_path / "leaf.png"
+    image.save(path)
+    result = _estimate_experimental_severity(str(path))
+    assert result["level"] == "high"
+    assert result["affected_area_percent"] is not None
+    assert result["method"] == "experimental_hsv_color_heuristic"
+    assert result["validated"] is False
+
+
+def test_experimental_severity_returns_unknown_for_unusable_image(tmp_path):
+    from PIL import Image
+    from crop_disease.agents.vision import _estimate_experimental_severity
+
+    path = tmp_path / "blank.png"
+    Image.new("RGB", (32, 32), "white").save(path)
+    result = _estimate_experimental_severity(str(path))
+    assert result["level"] == "unknown"
+    assert result["affected_area_percent"] is None
