@@ -28,7 +28,14 @@
       "time_series": false,
       "licence": "CC BY-SA 3.0 (dataset card)",
       "status": "used_for_existing_baseline",
-      "validation_note": "Existing project training/evaluation was performed on the PlantVillage color configuration. Reported test accuracy is 94.67% on its held-out split only; controlled-image performance is not field validation."
+      "validation_note": "The classifier was trained/evaluated on the PlantVillage color configuration from mohanty/PlantVillage. The runtime uses a small version-pinned PlantVillage-derived held-out sample from geraldmc/plantvillage-tiny for smoke testing only. Controlled-image performance is not field validation.",
+      "runtime_smoke_test_sample": {
+        "dataset": "geraldmc/plantvillage-tiny",
+        "revision": "v0.1.0",
+        "split": "test",
+        "purpose": "bounded runtime smoke-test sample only; not training or independent evaluation",
+        "model_class_match": "Only labels present in the deployed class_names.json are accepted"
+      }
     },
     {
       "id": "icar_guidance",
