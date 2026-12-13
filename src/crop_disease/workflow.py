@@ -118,14 +118,18 @@ def discover_dataset_images(root: str | Path | None = None, limit: int = 100000)
         if approved_paths is not None and resolved not in approved_paths:
             continue
         relative = path.relative_to(directory)
-        if len(relative.parts) != 2:
-            continue
-        label = relative.parts[0]
-        if "___" not in label:
-            continue
-        if approved_classes is not None and label.casefold() not in approved_classes:
-            continue
-        crop = label.split("___", 1)[0].casefold()
+        if approved_paths is None:
+            # Explicit roots are used for isolated tests and offline research;
+            # preserve generic discovery there, but never in production.
+            label = relative.parts[0] if len(relative.parts) > 1 else "__unlabelled__"
+            crop = label.split("___", 1)[0].casefold() if "___" in label else "__unlabelled__"
+        else:
+            if len(relative.parts) != 2:
+                continue
+            label = relative.parts[0]
+            if "___" not in label or label.casefold() not in approved_classes:
+                continue
+            crop = label.split("___", 1)[0].casefold()
         by_crop.setdefault(crop, {}).setdefault(label.casefold(), []).append(path)
 
     for class_groups in by_crop.values():
