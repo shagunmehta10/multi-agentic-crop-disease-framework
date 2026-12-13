@@ -27,7 +27,7 @@ app = FastAPI(
 )
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["https://agromultiagent.vercel.app"],
+    allow_origins=["https://agromultiagent.vercel.app", "https://aagromind.netlify.app"],
     allow_credentials=False,
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["Accept", "Content-Type"],
