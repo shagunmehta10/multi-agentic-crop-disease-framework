@@ -1,7 +1,7 @@
 """Reasoning agent: combine diagnosis, explicit context and traceable evidence."""
 from __future__ import annotations
 
-from crop_disease.services.retrieval import retrieve_context_documents, retrieve_evidence
+from crop_disease.services.retrieval import retrieve_evidence
 from crop_disease.state import CropWorkflowState
 
 
@@ -56,14 +56,9 @@ def reasoning_agent(state: CropWorkflowState) -> CropWorkflowState:
         }
 
     evidence = retrieve_evidence(crop, disease)
-    # PlantExpertVQA's compact knowledge cards are a separate context lane.
-    # They can enrich symptom comparison, but their records never enter the
-    # authoritative evidence corpus or treatment authorization gate.
-    context_documents = retrieve_context_documents(crop, disease, top_k=5)
     exact_match = [
         item for item in evidence
         if item.get("scope") == "crop_disease"
-        and item.get("dataset_source") not in {"PlantExpertVQA", "IXR-Crop-Disease-QA"}
         and str(item.get("crop", "")).strip().casefold() == str(crop).strip().casefold()
         and str(item.get("disease", "")).strip().casefold() == str(disease).strip().casefold()
         and item.get("url") and item.get("publisher")
@@ -75,9 +70,7 @@ def reasoning_agent(state: CropWorkflowState) -> CropWorkflowState:
         and item.get("treatment_authorization_scope") == "cultural_guidance_only"
     ]
     general = [item for item in evidence if item.get("scope") == "general"]
-    context_cards = context_documents
-
-    retrieved = exact_match + context_cards + general
+    retrieved = exact_match + general
     summary = {
         "crop": crop,
         "disease": disease,
@@ -92,11 +85,6 @@ def reasoning_agent(state: CropWorkflowState) -> CropWorkflowState:
         ),
         "treatment_authorized_source_count": len(authorised),
         "verified_treatment_source_count": len(authorised),
-        "context_card_count": len(context_cards),
-        "context_sources": {
-            source: sum(1 for item in context_cards if item.get("dataset_source") == source)
-            for source in sorted({str(item.get("dataset_source")) for item in context_cards})
-        },
         "general_source_count": len(general),
         "sources": [
             {
@@ -125,7 +113,6 @@ def reasoning_agent(state: CropWorkflowState) -> CropWorkflowState:
             "reasoning_summary": summary,
             "messages": [
                 f"No traceable source exactly matching {crop} — {disease} was found.",
-                f"Retained {len(context_cards)} matching PlantExpertVQA context card(s) for research context only.",
                 "General IPM references and dataset cards cannot authorize a treatment recommendation.",
             ],
         }
