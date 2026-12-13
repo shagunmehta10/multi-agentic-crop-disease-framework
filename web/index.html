@@ -4,80 +4,54 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f7f8f3">
-<meta name="description" content="A simple crop health research workspace for reviewing crop reports and trusted agricultural information.">
-<title>AgroMind | Crop care workspace</title>
+<meta name="description" content="Simple crop health reports from AgroMind.">
+<title>AgroMind | Crop health</title>
 <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
 <aside class="sidebar">
-  <a class="brand" href="/" aria-label="AgroMind home"><span class="brand-mark">A</span><span>AgroMind<small>Crop care workspace</small></span></a>
+  <a class="brand" href="/" aria-label="AgroMind home"><span class="brand-mark">A</span><span>AgroMind<small>Crop health</small></span></a>
   <nav aria-label="Main navigation">
     <button class="nav active" data-view="overview"><span>⌂</span>Home</button>
     <button class="nav" data-view="reports"><span>▤</span>Crop reports</button>
-    <button class="nav" data-view="analysis"><span>◎</span>Check dataset</button>
-    <button class="nav" data-view="datasets"><span>▧</span>Information sources</button>
   </nav>
-  <div class="side-note"><b>AgroMind research prototype</b><p>Use reports as a guide for review. Ask a local agriculture expert before treating a crop.</p></div>
+  <div class="side-note"><b>Need help?</b><p>Speak to your local agriculture officer before using any crop treatment.</p></div>
 </aside>
 <main>
-<header><div><small class="eyebrow">YOUR FARM WORKSPACE</small><h1 id="heading">Your crop health home</h1></div><span id="api-status" class="offline" role="status">Connecting…</span></header>
+<header><div><small class="eyebrow">AGROMIND</small><h1 id="heading">Your crop health</h1></div><span id="api-status" class="offline" role="status">Connecting…</span></header>
+
 <section id="overview" class="view">
   <div class="welcome">
-    <div><span class="eyebrow">WELCOME TO AGROMIND</span><h2>Keep track of your crop health.</h2><p>Review crop reports, see trusted information and check treatment safety.</p>
-      <div class="welcome-actions"><button class="primary" data-open="reports">View crop reports</button><button class="secondary" data-open="analysis">Check available images</button></div>
+    <div>
+      <span class="eyebrow">WELCOME</span>
+      <h2>Clear crop health reports, in one place.</h2>
+      <p>Open a report to see what AgroMind found and read simple safety guidance.</p>
+      <div class="welcome-actions"><button class="primary" data-open="reports">View crop reports</button></div>
     </div>
     <div class="welcome-illustration" aria-hidden="true">🌱</div>
   </div>
-  <div class="section-title"><div><span class="eyebrow">YOUR WORKSPACE</span><h2>At a glance</h2></div></div>
-  <div class="stats">
-    <article><span class="stat-icon">▤</span><small>Saved crop reports</small><strong id="case-count">—</strong><span>Reports saved from earlier runs</span></article>
-    <article><span class="stat-icon">◉</span><small>Images ready to check</small><strong id="usable-count">—</strong><span>Images actually stored on the service</span></article>
-    <article><span class="stat-icon">▧</span><small>Crop disease guides loaded</small><strong id="evidence-count">—</strong><span>Guides available to check crop and disease</span></article>
-    <article><span class="stat-icon">✓</span><small>Guides read in full</small><strong id="reviewed-count">—</strong><span>Guides read and checked</span></article>
-    <article><span class="stat-icon">!</span><small>Guides with approved care advice</small><strong id="treatment-source-count">—</strong><span>Must still match this crop and local area</span></article>
-    <article><span class="stat-icon">▤</span><small>Research sources listed</small><strong id="file-count">—</strong><span>Includes sources not yet downloaded</span></article>
-  </div>
-  <div class="section-title"><div><span class="eyebrow">ACTIVE PREDICTION DATASET</span><h2>PlantVillage image dataset</h2><p>Only the approved PlantVillage image classes are used by the current prediction model. ICAR and CABI are listed separately as agricultural evidence references.</p></div></div>
-  <div class="stats research-stats">
-    <article><span class="stat-icon">🌿</span><small>Publisher-reported PlantVillage images</small><strong id="plantvillage-image-count">—</strong><span>Research benchmark · controlled leaf photos · 38 model classes</span></article>
-  </div>
-  <div class="section-title"><div><span class="eyebrow">SIMPLE STEPS</span><h2>How to use AgroMind</h2></div></div>
-  <div class="steps">
-    <article><span>1</span><b>Check crop images</b><p>AgroMind checks images already stored in its approved dataset.</p></article>
-    <article><span>2</span><b>Read your report</b><p>See the model prediction, evidence links and treatment safety status.</p></article>
-    <article><span>3</span><b>Treatment safety</b><p>AgroMind checks trusted crop information before showing any treatment guidance.</p></article>
-  </div>
-  <p class="notice">Important: AgroMind is a research prototype. A model prediction is not a confirmed diagnosis. Ask a local agriculture officer or plant expert before taking treatment action.</p>
+  <div class="section-title"><div><span class="eyebrow">YOUR RECORDS</span><h2>Recent crop reports</h2></div><button class="secondary" data-open="reports">View all reports</button></div>
+  <div id="recent-reports" class="case-list" aria-live="polite"><div class="empty">Loading crop reports…</div></div>
+  <p class="notice">Please note: This research version checks sample crop images already stored in AgroMind. It does not check a photo of your own plant. A computer result is not a confirmed diagnosis. Ask a local agriculture officer before taking action.</p>
 </section>
+
 <section id="reports" class="view hidden">
-  <div class="section-title"><div><span class="eyebrow">YOUR SAVED RECORDS</span><h2>Crop reports <span class="count" id="report-count">0</span></h2><p>All saved report records are listed, including repeated image results from earlier runs. The total is not a count of unique plants. </p></div><button class="secondary" id="reload-reports">Refresh reports</button></div>
+  <div class="section-title">
+    <div><span class="eyebrow">YOUR RECORDS</span><h2>Crop reports <span class="count" id="report-count">0</span></h2><p>Choose a report to see the result and safety guidance.</p></div>
+    <button class="secondary" id="reload-reports">Refresh</button>
+  </div>
   <div class="report-layout">
     <div class="report-browser">
-      <label class="search-label" for="report-search">Find a crop report</label>
-      <input id="report-search" type="search" placeholder="Search crop, disease or report ID">
-      <label class="search-label" for="report-filter">Show</label>
-      <select id="report-filter"><option value="all">All reports</option><option value="review">Needs expert review</option><option value="healthy">Healthy-class predictions</option></select>
-      <div id="reports-list" class="case-list" aria-live="polite">Loading reports…</div>
+      <label class="search-label" for="report-search">Search reports</label>
+      <input id="report-search" type="search" placeholder="Type a crop or disease name">
+      <div id="reports-list" class="case-list" aria-live="polite">Loading crop reports…</div>
     </div>
-    <div id="report-detail" class="report-detail"><div class="empty">Choose a crop report to see its details and see its monitoring status.</div></div>
+    <div id="report-detail" class="report-detail"><div class="empty">Choose a crop report to see its details.</div></div>
   </div>
 </section>
-<section id="analysis" class="view hidden">
-  <div class="section-title"><div><span class="eyebrow">DATASET CHECK</span><h2>Check all available images</h2><p>AgroMind works through the approved image folder in small batches so the service stays stable.</p></div></div>
-  <div class="panel">
-    <div class="folder-row"><span class="folder-icon">▧</span><div><b>Approved image folder</b><small>data/image_datasets/</small></div></div>
-    <p class="helper">No photo upload is needed here. The Vision Agent reads the images already stored by the project. The other agents check agricultural references and treatment safety. Automatic monitoring is planned for a later phase.</p>
-    <button class="primary large" id="run-analysis">Check all available images</button>
-    <p id="run-status" class="helper" role="status">The system will process images in safe batches and add each result to Crop reports.</p>
-    <div id="analysis-result" class="result hidden" aria-live="polite"></div>
-  </div>
-</section>
-<section id="datasets" class="view hidden">
-  <div class="section-title"><div><span class="eyebrow">INFORMATION LIBRARY</span><h2>Information sources</h2><p>See where the crop information comes from and what it is used for.</p></div><button class="secondary" id="refresh-datasets">Refresh</button></div>
-  <div id="dataset-list" class="records">Loading information sources…</div>
-  <p class="notice">A source listed here is not automatically approved for treatment advice. It must be checked for crop, disease, region and current applicability.</p>
-</section>
-<footer>AGROMIND · CROP HEALTH RESEARCH WORKSPACE <span>Research prototype</span></footer>
+
+<footer>AGROMIND · CROP HEALTH <span>Research version</span></footer>
 </main>
 <script src="/app.js" defer></script>
-</body></html>
+</body>
+</html>
