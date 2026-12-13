@@ -82,7 +82,21 @@ def test_dataset_to_agents_report_and_database_integration(
     image_dir.mkdir(parents=True)
     image_path = image_dir / "sample.png"
     Image.new("RGB", (256, 256), (80, 140, 60)).save(image_path)
+    manifest = {
+        "dataset": "geraldmc/plantvillage-tiny",
+        "revision": "v0.1.0",
+        "source_split": "test metadata field; only held-out rows are selected",
+        "use": "research_prototype_smoke_test_only_not_independent_accuracy_validation",
+        "selected_files": [str(image_path.resolve())],
+        "class_names_matched": ["Tomato___Early_blight"],
+        "sampling": "crop-round-robin-v2; one per crop family before additional classes within a crop",
+    }
+    (tmp_path / "images" / "dataset_manifest.json").write_text(
+        json.dumps(manifest), encoding="utf-8"
+    )
 
+    monkeypatch.setattr(workflow_module, "DEFAULT_IMAGE_DATASET_DIR", tmp_path / "images")
+    monkeypatch.setattr(api, "DEFAULT_IMAGE_DATASET_DIR", tmp_path / "images")
     _install_test_boundaries(monkeypatch, tmp_path, authorized=authorized)
     real_batch_runner = workflow_module.run_dataset_vision_batch
 
@@ -91,7 +105,7 @@ def test_dataset_to_agents_report_and_database_integration(
     monkeypatch.setattr(
         api, "run_dataset_vision_batch",
         lambda limit, offset=0: real_batch_runner(
-            root=tmp_path / "images", limit=limit, offset=offset
+            root=None, limit=limit, offset=offset
         ),
     )
 
