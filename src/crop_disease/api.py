@@ -14,6 +14,7 @@ from crop_disease.services.database import (
 from crop_disease.services.runtime_memory import memory_status
 from crop_disease.services.dataset_catalog import inspect_dataset_directory, analyse_datasets
 from crop_disease.workflow import DEFAULT_IMAGE_DATASET_DIR, discover_dataset_images, run_dataset_vision_batch
+from crop_disease.agents.vision import _model_paths, _onnx_model_path
 
 _WORKFLOW_LOCK = Lock()
 
@@ -91,13 +92,38 @@ def _evidence_metrics():
 
 @app.get("/workflow/status", tags=["workflow"])
 def workflow_status():
+    """Report actual runtime readiness without failing when storage is unavailable."""
     catalog = inspect_dataset_directory()
     images = discover_dataset_images()
-    processed_sources = list_processed_dataset_sources()
-    processed_count = sum(
-        os.path.normcase(os.path.abspath(str(path))) in processed_sources
-        for path in images
+
+    database_connected = database_is_connected()
+    processed_count = None
+    if database_connected:
+        try:
+            processed_sources = list_processed_dataset_sources()
+            processed_count = sum(
+                os.path.normcase(os.path.abspath(str(path))) in processed_sources
+                for path in images
+            )
+        except Exception:
+            # Keep the status endpoint useful during a database outage.
+            database_connected = False
+            processed_count = None
+
+    model_path, class_path = _model_paths()
+    onnx_path = _onnx_model_path()
+    model_runtime = (
+        "onnx" if onnx_path.is_file()
+        else "keras" if model_path.is_file()
+        else None
     )
+    model_ready = bool(model_runtime and class_path.is_file())
+    dataset_image_status = (
+        "ready" if images
+        else "pending_bootstrap" if model_ready
+        else "blocked_model_artifacts"
+    )
+
     return {
         "mode": "automated_dataset_multi_agent",
         "image_upload_required": False,
@@ -106,14 +132,31 @@ def workflow_status():
         "weather_provider": None,
         "dataset_directory": catalog["directory"],
         "dataset_files": catalog["total_files"],
+        "dataset_catalog_files": catalog["total_files"],
+        "dataset_catalog_status": "available" if catalog.get("available") else "missing",
         "dataset_image_directory": str(DEFAULT_IMAGE_DATASET_DIR),
         "dataset_images_available": len(images),
-        "dataset_new_images_available": max(0, len(images) - processed_count),
+        "dataset_image_status": dataset_image_status,
+        "dataset_new_images_available": (
+            max(0, len(images) - processed_count) if processed_count is not None else None
+        ),
         "dataset_processed_images": processed_count,
+        "model_artifacts": {
+            "ready": model_ready,
+            "runtime": model_runtime,
+            "class_names_available": class_path.is_file(),
+            "status": "ready" if model_ready else "pending_or_missing",
+        },
+        "database_status": {
+            "connected": database_connected,
+            "backend": database_backend(),
+            "durable_across_service_restarts": database_backend() == "postgresql",
+        },
         "agents": ["vision", "reasoning", "treatment"],
         "shared_context": True,
         "monitoring_mode": "deferred",
         "monitoring_deferred": True,
+        "monitoring_agent_active": False,
         "manual_farmer_update_required": False,
         "evidence_metrics": _evidence_metrics(),
     }
