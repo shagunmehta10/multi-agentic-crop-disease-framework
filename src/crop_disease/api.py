@@ -326,7 +326,7 @@ def diagnosis_case_image(case_id: str):
 
 
 def _refresh_case_severity_if_missing(case: dict) -> dict:
-    """Recalculate missing experimental severity for an older saved dataset report."""
+    """Recalculate missing experimental severity from the durable report image."""
     report = case.get("report")
     if not isinstance(report, dict):
         return case
@@ -337,31 +337,35 @@ def _refresh_case_severity_if_missing(case: dict) -> dict:
     if isinstance(current, dict) and current.get("level") not in {None, "", "unknown"}:
         return case
 
-    context = report.get("context")
-    source = context.get("dataset_source") if isinstance(context, dict) else None
-    if not isinstance(source, str) or not source.strip():
-        return case
+    from crop_disease.agents.vision import _estimate_experimental_severity
+
     try:
-        dataset_root = DEFAULT_IMAGE_DATASET_DIR.resolve()
-        image_path = Path(source).resolve(strict=True)
-        image_path.relative_to(dataset_root)
-        allowed_paths = {Path(path).resolve(strict=True) for path in discover_dataset_images()}
-        if image_path not in allowed_paths:
-            return case
+        # Prefer the image persisted in the database; Render local files are ephemeral.
+        stored_image = get_case_image(case["id"])
+        if stored_image:
+            image_bytes, _media_type = stored_image
+            severity = _estimate_experimental_severity(image_bytes)
+        else:
+            context = report.get("context")
+            source = context.get("dataset_source") if isinstance(context, dict) else None
+            if not isinstance(source, str) or not source.strip():
+                return case
+            dataset_root = DEFAULT_IMAGE_DATASET_DIR.resolve()
+            image_path = Path(source).resolve(strict=True)
+            image_path.relative_to(dataset_root)
+            allowed_paths = {Path(path).resolve(strict=True) for path in discover_dataset_images()}
+            if image_path not in allowed_paths:
+                return case
+            severity = _estimate_experimental_severity(str(image_path))
 
-        from crop_disease.agents.vision import _estimate_experimental_severity
-        severity = _estimate_experimental_severity(str(image_path))
-        if severity.get("status") != "estimated":
-            return case
-
+        # Persist the result, including an explicit failure reason, for this old report.
         diagnosis["severity_assessment"] = severity
         update_case_report(case["id"], report, case.get("status", "diagnosis_generated"))
         case["report"] = report
     except Exception:
-        # A missing/unavailable legacy image must not break report retrieval.
+        # An unavailable legacy image must not break report retrieval.
         return case
     return case
-
 
 @app.get("/cases/{case_id}", tags=["history"])
 def diagnosis_case(case_id: str):
