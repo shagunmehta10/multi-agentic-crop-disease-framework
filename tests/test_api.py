@@ -109,12 +109,14 @@ def test_case_history_supports_pagination(monkeypatch):
         {"id": f"case-{index}", "crop": "Tomato", "disease": "Leaf spot", "status": "saved"}
         for index in range(offset, offset + limit)
     ])
+    monkeypatch.setattr(api, "count_cases", lambda: 3)
     response = client.get("/cases?limit=2&offset=4")
     assert response.status_code == 200
     payload = response.json()
     assert [item["id"] for item in payload["items"]] == ["case-4", "case-5"]
     assert payload["offset"] == 4
     assert payload["has_more"] is True
+    assert payload["total"] == 3
 
 
 def test_workflow_status_counts_new_and_previously_processed_images(monkeypatch, tmp_path):
