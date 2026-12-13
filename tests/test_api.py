@@ -99,7 +99,12 @@ def test_workflow_run_returns_database_case_history(monkeypatch):
     assert payload["status"] == "dataset_bootstrap_failed"
     assert payload["offset"] == 10
     assert payload["case_history"][0]["id"] == "saved-case-1"
-    assert payload["database_status"] == {"connected": True, "saved_cases_returned": 1}
+    assert payload["database_status"]["connected"] is True
+    assert payload["database_status"]["backend"] in {"sqlite", "postgresql"}
+    assert payload["database_status"]["durable_across_service_restarts"] is (
+        payload["database_status"]["backend"] == "postgresql"
+    )
+    assert payload["database_status"]["saved_cases_returned"] == 1
 
 
 def test_case_history_supports_pagination(monkeypatch):
@@ -169,5 +174,9 @@ def test_workflow_run_does_not_claim_database_connected_when_check_fails(monkeyp
     assert response.status_code == 200
     payload = response.json()
     assert payload["database_status"]["connected"] is False
+    assert payload["database_status"]["backend"] in {"sqlite", "postgresql"}
+    assert payload["database_status"]["durable_across_service_restarts"] is (
+        payload["database_status"]["backend"] == "postgresql"
+    )
     assert payload["database_status"]["saved_cases_returned"] == 0
     assert payload["case_history"] == []
