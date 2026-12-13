@@ -340,3 +340,15 @@ def get_case(case_id: str) -> dict[str, Any] | None:
     result["observations"] = list_case_observations(case_id)
     result["feedback"] = list_case_feedback(case_id)
     return result
+
+
+def database_is_connected() -> bool:
+    """Return whether the configured database can initialize and answer a query."""
+    try:
+        init_database()
+        with _connect() as connection:
+            connection.execute("SELECT 1").fetchone()
+        return True
+    except Exception:
+        # Do not leak connection strings or provider errors through public API responses.
+        return False
