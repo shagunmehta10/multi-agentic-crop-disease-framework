@@ -129,10 +129,17 @@ def workflow_status():
             class_names_valid = False
     model_ready = bool(model_runtime and class_names_valid)
     dataset_image_status = (
-        "ready" if images
-        else "pending_bootstrap" if model_ready
-        else "blocked_model_artifacts"
+        "ready" if images and model_ready
+        else "blocked_model_artifacts" if not model_ready
+        else "pending_bootstrap"
     )
+    workflow_blockers = []
+    if not model_ready:
+        workflow_blockers.append("Model files or class-name mapping are missing or invalid.")
+    if not images:
+        workflow_blockers.append("No approved PlantVillage smoke-test images are installed yet.")
+    if not database_connected:
+        workflow_blockers.append("Case-history database is unavailable; reports cannot be safely persisted.")
 
     return {
         "mode": "automated_dataset_multi_agent",
@@ -154,7 +161,11 @@ def workflow_status():
         "dataset_image_directory": str(DEFAULT_IMAGE_DATASET_DIR),
         "dataset_images_available": len(images),
         "dataset_image_status": dataset_image_status,
-        "dataset_image_bootstrap": "automatic_on_workflow_run" if not images and model_ready else "not_ready",
+        "dataset_image_bootstrap": (
+            "available" if images
+            else "automatic_on_workflow_run" if model_ready
+            else "blocked_missing_model_artifacts"
+        ),
         "dataset_new_images_available": (
             max(0, len(images) - processed_count) if processed_count is not None else None
         ),
@@ -165,7 +176,10 @@ def workflow_status():
             "class_names_available": class_names_valid,
             "class_count": class_names_count,
             "status": "ready" if model_ready else "pending_or_invalid",
+            "verification_scope": "non_empty_files_and_valid_class_mapping_only; inference_not_yet_executed",
         },
+        "workflow_ready": bool(images and model_ready and database_connected),
+        "workflow_blockers": workflow_blockers,
         "database_status": {
             "connected": database_connected,
             "backend": database_backend(),
