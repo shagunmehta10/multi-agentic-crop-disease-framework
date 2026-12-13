@@ -11,7 +11,8 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from crop_disease import __version__
 from crop_disease.services.database import (
-    count_cases, database_backend, database_is_connected, get_case, list_cases, list_processed_dataset_sources,
+    count_cases, database_backend, database_is_connected, get_case, get_case_image,
+    save_case_image, list_cases, list_processed_dataset_sources,
 )
 from crop_disease.services.runtime_memory import memory_status
 from crop_disease.services.image_dataset_bootstrap import bootstrap_plantvillage_test_sample
@@ -266,70 +267,64 @@ def submit_case_feedback(case_id: str):
 
 @app.get("/cases/{case_id}/image", tags=["history"])
 def diagnosis_case_image(case_id: str):
-    """Serve only the approved dataset image attached to this saved report."""
+    """Serve report images from durable database storage, not Render's local disk."""
+    from fastapi.responses import Response
+
     case = get_case(case_id)
     if case is None:
         raise HTTPException(status_code=404, detail="Case not found.")
+
+    stored_image = get_case_image(case_id)
+    if stored_image:
+        image_bytes, media_type = stored_image
+        return Response(content=image_bytes, media_type=media_type,
+                        headers={"Content-Disposition": "inline"})
+
+    # Recover legacy reports once, then persist the bytes in the database.
     report = case.get("report") or {}
     context = report.get("context") if isinstance(report, dict) else {}
     source = context.get("dataset_source") if isinstance(context, dict) else None
     if not isinstance(source, str) or not source.strip():
         raise HTTPException(status_code=404, detail="No sample image is linked to this report.")
-
-    # Render instances can restart with an empty local filesystem while report
-    # records remain durable in PostgreSQL. Restore only the exact, known
-    # PlantVillage bootstrap file referenced by this report.
     try:
         dataset_root = DEFAULT_IMAGE_DATASET_DIR.resolve()
         image_path = Path(source).resolve()
         relative_path = image_path.relative_to(dataset_root)
-    except (OSError, ValueError):
-        raise HTTPException(status_code=404, detail="The sample image is not in the approved dataset.")
+        filename = image_path.name
+        if not (
+            len(relative_path.parts) == 2 and "___" in relative_path.parts[0]
+            and filename.startswith("pv_test_") and filename.endswith(".jpg")
+            and filename[8:-4].isdigit()
+        ):
+            raise HTTPException(status_code=404, detail="The sample image is not in the approved dataset.")
 
-    if image_path.suffix.lower() not in {".jpg", ".jpeg", ".png", ".webp"}:
-        raise HTTPException(status_code=404, detail="The sample image is not in the approved dataset.")
-
-    filename = image_path.name
-    is_bootstrap_image = (
-        len(relative_path.parts) == 2
-        and "___" in relative_path.parts[0]
-        and filename.startswith("pv_test_")
-        and filename.endswith(".jpg")
-        and filename[8:-4].isdigit()
-    )
-
-    try:
-        # First serve any existing image that is already in the approved
-        # dataset inventory. Existing source images do not have to use the
-        # pv_test_ naming convention.
         allowed_paths = {Path(path).resolve(strict=True) for path in discover_dataset_images()}
-        if image_path not in allowed_paths and is_bootstrap_image:
+        if image_path not in allowed_paths:
             with _IMAGE_RESTORE_LOCK:
-                # Another request may have restored the sample while this one waited.
                 allowed_paths = {Path(path).resolve(strict=True) for path in discover_dataset_images()}
                 if image_path not in allowed_paths:
                     _, class_path = _model_paths()
                     if not class_path.is_file():
-                        raise HTTPException(status_code=503, detail="The approved sample image is temporarily unavailable.")
+                        raise RuntimeError("Model class mapping is unavailable.")
                     class_names = _load_class_names(class_path)
-                    bootstrap_plantvillage_test_sample(
-                        DEFAULT_IMAGE_DATASET_DIR, class_names, limit=25
-                    )
+                    bootstrap_plantvillage_test_sample(DEFAULT_IMAGE_DATASET_DIR, class_names, limit=25)
                     allowed_paths = {Path(path).resolve(strict=True) for path in discover_dataset_images()}
         image_path = image_path.resolve(strict=True)
         image_path.relative_to(dataset_root)
+        if image_path not in allowed_paths:
+            raise FileNotFoundError("Referenced image was not restored.")
+        image_bytes = image_path.read_bytes()
+        media_type = mimetypes.guess_type(image_path.name)[0] or "image/jpeg"
+        save_case_image(case_id, image_bytes, media_type)
+        return Response(content=image_bytes, media_type=media_type,
+                        headers={"Content-Disposition": "inline"})
     except HTTPException:
         raise
     except Exception as exc:
         raise HTTPException(
             status_code=503,
-            detail="The approved sample image could not be restored. Please try again later.",
+            detail="The report image could not be recovered and saved to durable storage.",
         ) from exc
-
-    if image_path not in allowed_paths:
-        raise HTTPException(status_code=404, detail="The sample image is not in the approved dataset.")
-    media_type = mimetypes.guess_type(image_path.name)[0] or "application/octet-stream"
-    return FileResponse(image_path, media_type=media_type, filename=image_path.name, content_disposition_type="inline")
 
 
 @app.get("/cases/{case_id}", tags=["history"])
