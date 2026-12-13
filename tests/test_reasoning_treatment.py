@@ -10,7 +10,6 @@ def test_reasoning_does_not_treat_general_ipm_as_disease_specific(monkeypatch):
             "url": "https://example.org/ipm",
         }],
     )
-    monkeypatch.setattr("crop_disease.agents.reasoning.retrieve_context_documents", lambda *_args, **_kwargs: [])
     result = reasoning_agent({"diagnosis": {"crop": "Tomato", "disease": "Early blight"}})
     assert result["status"] == "evidence_insufficient"
     assert result["evidence_status"] == "disease_specific_evidence_missing"
@@ -94,7 +93,6 @@ def test_apple_black_rot_retrieves_reviewed_evidence_and_scoped_guidance(monkeyp
         "crop_disease.agents.reasoning.retrieve_evidence",
         lambda crop, disease: reviewed,
     )
-    monkeypatch.setattr("crop_disease.agents.reasoning.retrieve_context_documents", lambda *_args, **_kwargs: [])
     state = reasoning_agent({
         "diagnosis": {"crop": "Apple", "disease": "Black rot"}
     })
@@ -151,7 +149,6 @@ def test_reasoning_reports_reviewed_exact_match_even_when_treatment_is_not_autho
         "crop_disease.agents.reasoning.retrieve_evidence",
         lambda crop, disease, top_k=5: [source],
     )
-    monkeypatch.setattr("crop_disease.agents.reasoning.retrieve_context_documents", lambda *_args, **_kwargs: [])
     result = reasoning_agent({"diagnosis": {"crop": "Apple", "disease": "Apple scab"}})
     assert result["status"] == "reasoning_complete"
     assert result["evidence_status"] == "disease_specific_evidence_available"
