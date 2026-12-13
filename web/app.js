@@ -185,10 +185,12 @@ function renderCaseDetail(item) {
         '</a></li>').join("") + '</ul></section>'
     : "";
 
+  const imageUrl = API_BASE + "/cases/" + encodeURIComponent(item.id) + "/image";
   $("#report-detail").innerHTML =
     '<div class="detail-head"><div><span class="eyebrow">CROP REPORT</span><h2>' +
     escapeHTML(crop + " · " + disease) + '</h2><p>' +
     escapeHTML(prettyDate(item.created_at)) + '</p></div></div>' +
+    '<figure class="sample-image"><img src="' + escapeHTML(imageUrl) + '" alt="Sample crop image used for this report" loading="lazy" onerror="this.closest(\'figure\').remove()"><figcaption>Sample image used for this report</figcaption></figure>' +
     '<section class="report-section"><h3>What AgroMind found</h3><p>' +
     escapeHTML("The system identified " + disease.replaceAll("_", " ") + " in a sample image of " + crop + ".") +
     '</p><p class="helper">This is a computer result, not a confirmed diagnosis of your plant.</p></section>' +
