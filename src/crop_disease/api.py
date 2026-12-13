@@ -51,6 +51,7 @@ def api_root():
             "dataset_analysis": "POST /datasets/analyse",
             "run_three_agents": "POST /workflow/run",
             "case_history": "GET /cases",
+            "readiness": "GET /workflow/status",
         },
     }
 
@@ -133,10 +134,18 @@ def workflow_status():
         "dataset_directory": catalog["directory"],
         "dataset_files": catalog["total_files"],
         "dataset_catalog_files": catalog["total_files"],
-        "dataset_catalog_status": "available" if catalog.get("available") else "missing",
+        "dataset_catalog_status": (
+            "available_with_files" if catalog.get("total_files", 0) > 0
+            else "empty" if catalog.get("available")
+            else "missing"
+        ),
+        "dataset_catalog_note": (
+            "CSV/JSON catalogue is descriptive only; PlantVillage image bootstrap is handled separately."
+        ),
         "dataset_image_directory": str(DEFAULT_IMAGE_DATASET_DIR),
         "dataset_images_available": len(images),
         "dataset_image_status": dataset_image_status,
+        "dataset_image_bootstrap": "automatic_on_workflow_run" if not images and model_ready else "not_ready",
         "dataset_new_images_available": (
             max(0, len(images) - processed_count) if processed_count is not None else None
         ),
