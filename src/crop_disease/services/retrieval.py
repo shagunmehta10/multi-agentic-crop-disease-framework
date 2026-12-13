@@ -136,13 +136,14 @@ def retrieve_evidence(
 
     query = f"{crop} {disease}".replace("_", " ").replace("___", " ")
     backend = os.getenv("CROP_DISEASE_RETRIEVAL_BACKEND", "tfidf").strip().lower()
+    chroma_fallback = False
     if backend == "chroma":
         try:
             return _retrieve_chroma(query, docs, top_k)
-        except ImportError as exc:
-            raise RuntimeError(
-                "Chroma retrieval was requested but optional requirements-rag.txt are not installed."
-            ) from exc
+        except ImportError:
+            # Keep the API usable on lightweight Render builds where optional
+            # Chroma packages are not installed; lexical retrieval remains safe.
+            chroma_fallback = True
 
     corpus = [_document_text(item) for item in docs]
     try:
@@ -176,7 +177,7 @@ def retrieve_evidence(
         {
             **document,
             "retrieval_score": round(score, 6),
-            "retrieval_method": method,
+            "retrieval_method": "tfidf_cosine_fallback_chroma_unavailable" if chroma_fallback and method == "tfidf_cosine" else method,
         }
         for score, _, document in ranked[:top_k]
     ]
