@@ -283,7 +283,7 @@ def diagnosis_case_image(case_id: str):
     if image_path not in allowed_paths or image_path.suffix.lower() not in {".jpg", ".jpeg", ".png", ".webp"}:
         raise HTTPException(status_code=404, detail="The sample image is not in the approved dataset.")
     media_type = mimetypes.guess_type(image_path.name)[0] or "application/octet-stream"
-    return FileResponse(image_path, media_type=media_type, filename=image_path.name)
+    return FileResponse(image_path, media_type=media_type, filename=image_path.name, content_disposition_type="inline")
 
 
 @app.get("/cases/{case_id}", tags=["history"])
