@@ -133,4 +133,19 @@ def test_experimental_severity_detects_dark_black_rot_like_spots(tmp_path):
     assert result["status"] == "estimated"
     assert result["validated"] is False
 
+def test_experimental_severity_accepts_stored_image_bytes(tmp_path):
+    from PIL import Image, ImageDraw
+    from io import BytesIO
+    from crop_disease.agents.vision import _estimate_experimental_severity
 
+    image = Image.new("RGB", (180, 180), "white")
+    draw = ImageDraw.Draw(image)
+    draw.ellipse((20, 48, 160, 132), fill=(45, 135, 45))
+    draw.ellipse((70, 70, 100, 100), fill=(18, 18, 18))
+    buffer = BytesIO()
+    image.save(buffer, format="PNG")
+
+    result = _estimate_experimental_severity(buffer.getvalue())
+    assert result["status"] == "estimated"
+    assert result["affected_area_percent"] > 0
+    assert result["validated"] is False
