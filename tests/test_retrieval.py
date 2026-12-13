@@ -156,4 +156,4 @@ def test_chroma_missing_dependencies_fall_back_to_tfidf(monkeypatch):
     results = retrieval.retrieve_evidence("Tomato", "Early blight", documents=[source])
     assert results
     assert results[0]["id"] == "tomato-early-blight"
-    assert results[0]["retrieval_method"] == "tfidf_cosine_fallback_chroma_unavailable"
+    assert results[0]["retrieval_method"] == "lexical_fallback_chroma_unavailable"
