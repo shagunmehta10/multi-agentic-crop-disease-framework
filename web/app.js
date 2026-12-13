@@ -166,6 +166,10 @@ function renderCaseDetail(item) {
   const treatment = report.treatment || {};
   const disease = diagnosis.disease || item.disease || "Result not available";
   const crop = diagnosis.crop || item.crop || "Crop not identified";
+  const severity = diagnosis.severity_assessment || { level: "unknown", affected_area_percent: null };
+  const severityLevel = ["low", "moderate", "high"].includes(String(severity.level).toLowerCase()) ? String(severity.level).toLowerCase() : "unknown";
+  const severityText = severityLevel === "unknown" ? "Not estimated" : severityLevel[0].toUpperCase() + severityLevel.slice(1);
+  const severityPercent = Number.isFinite(Number(severity.affected_area_percent)) ? Number(severity.affected_area_percent).toFixed(1) + "% possible discolouration" : "Insufficient visual evidence";
   const isHealthy = String(disease).toLowerCase().includes("healthy");
   const treatmentStatus = String(treatment.status || treatment.treatment_status || treatment.plan?.status || "").toLowerCase();
   const isBlocked = treatmentStatus.includes("blocked") || Boolean(treatment.reason);
@@ -190,6 +194,7 @@ function renderCaseDetail(item) {
     '<div class="detail-head"><div><span class="eyebrow">CROP REPORT</span><h2>' +
     escapeHTML(crop + " · " + disease) + '</h2><p>' +
     escapeHTML(prettyDate(item.created_at)) + '</p></div></div>' +
+    '<div class="severity-panel"><span class="severity-label">Experimental visual severity</span><strong class="severity-pill severity-' + escapeHTML(severityLevel) + '">' + escapeHTML(severityText) + '</strong><p>' + escapeHTML(severityPercent) + '</p><small>Colour-based estimate only. Not validated and not used to decide treatment.</small></div>' +
     '<figure class="sample-image"><img src="' + escapeHTML(imageUrl) + '" alt="Sample crop image used for this report" loading="lazy" onerror="this.closest(\'figure\').remove()"><figcaption>Sample image used for this report</figcaption></figure>' +
     '<section class="report-section"><h3>What AgroMind found</h3><p>' +
     escapeHTML("The system identified " + disease.replaceAll("_", " ") + " in a sample image of " + crop + ".") +
