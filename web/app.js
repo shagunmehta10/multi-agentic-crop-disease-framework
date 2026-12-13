@@ -4,7 +4,6 @@ const views = ["overview", "datasets", "analysis", "reports"];
 let allCases = [];
 let selectedCaseId = null;
 let busy = false;
-let resumeOffset = Number(sessionStorage.getItem("agromind_dataset_resume_offset") || "0");
 
 const escapeHTML = (value) => String(value ?? "—").replace(/[&<>"']/g, (char) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
@@ -60,7 +59,7 @@ const trendLabel = (value) => ({
 }[value] || label(value));
 
 async function request(path, options = {}) {
-  const { timeoutMs = 45000, ...fetchOptions } = options;
+  const { timeoutMs = 120000, ...fetchOptions } = options;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -73,13 +72,35 @@ async function request(path, options = {}) {
     let data;
     try { data = raw ? JSON.parse(raw) : {}; }
     catch { throw new Error("The server sent an unreadable reply. Please try again."); }
-    if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Request failed (" + response.status + ").");
+    if (!response.ok) {
+      const error = new Error(typeof data.detail === "string" ? data.detail : "Request failed (" + response.status + ").");
+      error.status = response.status;
+      throw error;
+    }
     return data;
   } catch (error) {
     if (error.name === "AbortError") throw new Error("The server took too long. Please try again.");
     if (error instanceof TypeError) throw new Error("Internet connection could not reach AgroMind. Check your connection and try again.");
     throw error;
   } finally { clearTimeout(timeout); }
+}
+
+
+async function requestWithRetry(path, options = {}) {
+  const attempts = options.attempts ?? 3;
+  const { attempts: _attempts, baseDelayMs = 2500, ...requestOptions } = options;
+  let lastError;
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      return await request(path, { timeoutMs: 100000, ...requestOptions });
+    } catch (error) {
+      lastError = error;
+      const retryable = !error.status || error.status >= 500;
+      if (!retryable || attempt === attempts - 1) break;
+      await new Promise(resolve => setTimeout(resolve, baseDelayMs * (attempt + 1)));
+    }
+  }
+  throw lastError;
 }
 
 function showView(view) {
@@ -123,30 +144,43 @@ async function loadRegistry() {
 }
 
 async function loadOverview() {
-  try {
-    const [workflow, catalog, cases, registry] = await Promise.all([
-      request("/workflow/status"), request("/datasets"), request("/cases?limit=100&offset=0"), request("/datasets/registry")
-    ]);
+  const [workflowResult, casesResult, registryResult] = await Promise.allSettled([
+    request("/workflow/status"),
+    request("/cases?limit=100&offset=0"),
+    request("/datasets/registry")
+  ]);
+
+  if (workflowResult.status === "fulfilled") {
+    const workflow = workflowResult.value;
     const evidence = workflow.evidence_metrics || {};
-    const datasets = registry.datasets || [];
-    const coverage = (id) => datasets.find(item => item.id === id)?.coverage || {};
     $("#file-count").textContent = evidence.catalogued_data_sources ?? 0;
     $("#usable-count").textContent = workflow.dataset_images_available ?? 0;
-    $("#case-count").textContent = cases.items?.length ?? 0;
     $("#evidence-count").textContent = evidence.installed_crop_disease_references ?? 0;
     $("#reviewed-count").textContent = evidence.full_text_reviewed_references ?? 0;
     $("#treatment-source-count").textContent = evidence.sources_with_treatment_scope ?? 0;
-    $("#plantvillage-image-count").textContent = Number(coverage("plantvillage").reported_images || 0).toLocaleString();
-    $("#plantdoc-image-count").textContent = Number(coverage("plantdoc").reported_images || 0).toLocaleString();
-    $("#ixr-record-count").textContent = Number(coverage("ixr_crop_disease_qa").reported_records || 0).toLocaleString();
-    $("#plant-expert-qa-count").textContent = Number(coverage("plant_expert_vqa").reported_qa_pairs || 0).toLocaleString();
-    $("#plant-expert-card-count").textContent = Number(coverage("plant_expert_vqa").knowledge_base_cards || 0).toLocaleString();
-    $("#api-status").textContent = "Service connected";
-    $("#api-status").className = "online";
-  } catch (error) {
-    $("#api-status").textContent = "Connection issue";
-    $("#api-status").className = "offline";
-    $("#api-status").title = error.message;
+  } else {
+    ["file-count","usable-count","evidence-count","reviewed-count","treatment-source-count"].forEach(id => {
+      const node = $("#" + id);
+      if (node) { node.textContent = "—"; node.title = workflowResult.reason?.message || "This section could not be loaded."; }
+    });
+  }
+
+  if (casesResult.status === "fulfilled") {
+    const cases = casesResult.value;
+    $("#case-count").textContent = cases.total ?? cases.items?.length ?? "—";
+  } else {
+    $("#case-count").textContent = "—";
+    $("#case-count").title = casesResult.reason?.message || "Report count could not be loaded.";
+  }
+
+  if (registryResult.status === "fulfilled") {
+    const datasets = registryResult.value.datasets || [];
+    const plantVillage = datasets.find(item => item.id === "plantvillage");
+    $("#plantvillage-image-count").textContent =
+      Number(plantVillage?.coverage?.reported_images || 0).toLocaleString();
+  } else {
+    $("#plantvillage-image-count").textContent = "—";
+    $("#plantvillage-image-count").title = registryResult.reason?.message || "Dataset information could not be loaded.";
   }
 }
 
@@ -323,7 +357,9 @@ runButton?.addEventListener("click", async () => {
       await loadOverview();
       return;
     }
-    if (offset > total) offset = 0;
+    // The backend skips already-processed image paths, so every new run starts
+    // from the first manifest-approved image. This also survives a stale cursor.
+    offset = 0;
     let first = true;
     while (first || offset < total) {
       first = false;
@@ -333,8 +369,6 @@ runButton?.addEventListener("click", async () => {
       finalStatus = batch.status;
       total = Number(batch.total_images_available ?? total);
       offset = Number(batch.next_offset ?? (offset + Number(batch.images_processed || 0)));
-      resumeOffset = offset;
-      sessionStorage.setItem("agromind_dataset_resume_offset", String(resumeOffset));
       renderRunSummary(results, total, offset, finalStatus);
       if (!batch.has_more || Number(batch.images_processed || 0) === 0) break;
       if (batch.memory_guard_triggered) {
@@ -343,8 +377,6 @@ runButton?.addEventListener("click", async () => {
       }
     }
     if (offset >= total && total > 0 && finalStatus === "completed") {
-      resumeOffset = 0;
-      sessionStorage.removeItem("agromind_dataset_resume_offset");
       status.textContent = "All available images have been checked.";
     } else {
       status.textContent = finalStatus === "completed"
@@ -364,7 +396,12 @@ runButton?.addEventListener("click", async () => {
 });
 $("#refresh-datasets")?.addEventListener("click", loadRegistry);
 $("#reload-reports")?.addEventListener("click", loadAllCases);
-request("/health").then(() => loadOverview()).catch(error => {
-  $("#api-status").textContent = "Connection issue";
+requestWithRetry("/health", { attempts: 3 }).then(() => {
+  $("#api-status").textContent = "Service connected";
+  $("#api-status").className = "online";
+  loadOverview();
+}).catch(error => {
+  $("#api-status").textContent = "Service unavailable";
+  $("#api-status").className = "offline";
   $("#api-status").title = error.message;
 });
