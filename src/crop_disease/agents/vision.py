@@ -8,6 +8,7 @@ MobileNetV2 [-1, 1] preprocessing.
 from __future__ import annotations
 
 import json
+from io import BytesIO
 import os
 from functools import lru_cache
 from tempfile import NamedTemporaryFile
@@ -216,7 +217,7 @@ def _predict(image_path: str, model_path: Path, class_path: Path) -> tuple[str, 
 
 
 
-def _estimate_experimental_severity(image_path: str) -> dict:
+def _estimate_experimental_severity(image_source: str | bytes) -> dict:
     """Estimate possible lesion coverage after foreground segmentation; not validated."""
     method = "experimental_grabcut_leaf_and_hsv_lesion_segmentation"
 
@@ -231,7 +232,8 @@ def _estimate_experimental_severity(image_path: str) -> dict:
         import cv2
         from PIL import Image
 
-        with Image.open(image_path) as source:
+        image_input = BytesIO(image_source) if isinstance(image_source, bytes) else image_source
+        with Image.open(image_input) as source:
             source.thumbnail((512, 512))
             rgb = np.asarray(source.convert("RGB"), dtype=np.uint8)
         height, width = rgb.shape[:2]
