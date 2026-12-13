@@ -1,5 +1,7 @@
 # ETH Zurich wheat time-series dataset integration
 
+> **Archived research note — not part of the active AgroMind prediction workflow.** ETH wheat sequences are not registered, downloaded, or used by the production Vision, Reasoning, or Treatment agents. The current active prediction dataset is PlantVillage only. Keep this document only as historical research material; do not provision this dataset for the live service.
+
 ## Source and scientific scope
 
 Use the ETH Zurich dataset *High-Resolution Leaf Image Sequences with Geometric Alignment for Dynamic Trait Extraction* (Anderegg, 2025 dataset record; associated 2026 Scientific Data paper). Dataset DOI: https://doi.org/10.3929/ethz-b-000739194. The repository record identifies it as open access under CC BY 4.0. Cite both the dataset record and the associated paper when publishing results.
