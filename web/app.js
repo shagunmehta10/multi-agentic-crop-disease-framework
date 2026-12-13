@@ -170,6 +170,13 @@ function renderCaseDetail(item) {
   const severityLevel = ["low", "moderate", "high"].includes(String(severity.level).toLowerCase()) ? String(severity.level).toLowerCase() : "unknown";
   const severityText = severityLevel === "unknown" ? "Not estimated" : severityLevel[0].toUpperCase() + severityLevel.slice(1);
   const severityPercent = severity.affected_area_percent !== null && severity.affected_area_percent !== undefined && Number.isFinite(Number(severity.affected_area_percent)) ? Number(severity.affected_area_percent).toFixed(1) + "% estimated affected leaf area" : "Insufficient visual evidence";
+  const severityVerification = severity.validated === true
+    ? "Validation: validated"
+    : severity.status === "estimated"
+      ? "Validation: not validated — experimental estimate only"
+      : severity.status === "not_estimated"
+        ? "Validation: not validated — no estimate was produced"
+        : "Validation: unavailable — this report has no verified severity result";
   const isHealthy = String(disease).toLowerCase().includes("healthy");
   const treatmentStatus = String(treatment.status || treatment.treatment_status || treatment.plan?.status || "").toLowerCase();
   const isBlocked = treatmentStatus.includes("blocked") || Boolean(treatment.reason);
@@ -194,7 +201,7 @@ function renderCaseDetail(item) {
     '<div class="detail-head"><div><span class="eyebrow">CROP REPORT</span><h2>' +
     escapeHTML(crop + " · " + disease) + '</h2><p>' +
     escapeHTML(prettyDate(item.created_at)) + '</p></div></div>' +
-    '<div class="severity-panel"><span class="severity-label">Experimental visual severity</span><strong class="severity-pill severity-' + escapeHTML(severityLevel) + '">' + escapeHTML(severityText) + '</strong><p>' + escapeHTML(severityPercent) + '</p><small>' + escapeHTML(severity.note || "Experimental segmentation estimate only. Not validated and not used to decide treatment.") + ' Not validated and not used to decide treatment.</small></div>' +
+    '<div class="severity-panel"><span class="severity-label">Experimental visual severity</span><strong class="severity-pill severity-' + escapeHTML(severityLevel) + '">' + escapeHTML(severityText) + '</strong><p>' + escapeHTML(severityPercent) + '</p><p class="helper"><strong>' + escapeHTML(severityVerification) + '</strong></p><small>' + escapeHTML(severity.note || "Experimental segmentation estimate only. Not validated and not used to decide treatment.") + ' This estimate is not validated and is not used to decide treatment.</small></div>' +
     '<figure class="sample-image"><img src="' + escapeHTML(imageUrl) + '" alt="Sample crop image used for this report" loading="lazy" onerror="this.closest(\'figure\').remove()"><figcaption>Sample image used for this report</figcaption></figure>' +
     '<section class="report-section"><h3>What AgroMind found</h3><p>' +
     escapeHTML("The system identified " + disease.replaceAll("_", " ") + " in a sample image of " + crop + ".") +
