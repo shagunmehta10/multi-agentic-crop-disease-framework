@@ -217,30 +217,67 @@ def _predict(image_path: str, model_path: Path, class_path: Path) -> tuple[str, 
 
 
 def _estimate_experimental_severity(image_path: str) -> dict:
-    """Estimate discoloured-pixel coverage; experimental, not a validated lesion model."""
+    """Estimate possible lesion coverage after foreground segmentation; not validated."""
     unknown = {
         "level": "unknown", "affected_area_percent": None,
-        "method": "experimental_hsv_color_heuristic", "validated": False,
-        "note": "Experimental colour estimate only; not a validated disease-severity measurement.",
+        "method": "experimental_grabcut_leaf_and_hsv_lesion_segmentation",
+        "validated": False,
+        "note": "Experimental segmentation estimate only; natural leaf colours and image conditions can affect it.",
     }
     try:
+        import cv2
         from PIL import Image
+
         with Image.open(image_path) as source:
             source.thumbnail((512, 512))
-            hsv = np.asarray(source.convert("HSV"), dtype=np.uint8)
-        hue = hsv[:, :, 0].astype(np.int16)
-        saturation, value = hsv[:, :, 1], hsv[:, :, 2]
-        candidates = (saturation >= 45) & (value >= 35)
-        total = int(np.count_nonzero(candidates))
-        if total < 100:
+            rgb = np.asarray(source.convert("RGB"), dtype=np.uint8)
+        height, width = rgb.shape[:2]
+        if height < 20 or width < 20:
             return unknown
-        discoloured = (hue <= 37) | (hue >= 225)
-        percent = round(100.0 * int(np.count_nonzero(candidates & discoloured)) / total, 2)
+
+        bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+        grabcut_mask = np.zeros((height, width), dtype=np.uint8)
+        background_model = np.zeros((1, 65), dtype=np.float64)
+        foreground_model = np.zeros((1, 65), dtype=np.float64)
+        rectangle = (1, 1, width - 2, height - 2)
+        cv2.grabCut(
+            bgr, grabcut_mask, rectangle, background_model, foreground_model,
+            4, cv2.GC_INIT_WITH_RECT,
+        )
+        leaf_mask = np.isin(
+            grabcut_mask, (cv2.GC_FGD, cv2.GC_PR_FGD)
+        ).astype(np.uint8)
+
+        hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)
+        hue, saturation, value = cv2.split(hsv)
+        # Remove low-saturation background pixels from the GrabCut foreground.
+        leaf_mask &= ((saturation >= 25) & (value >= 25)).astype(np.uint8)
+        kernel = np.ones((3, 3), dtype=np.uint8)
+        leaf_mask = cv2.morphologyEx(leaf_mask, cv2.MORPH_CLOSE, kernel)
+        count, labels, stats, _ = cv2.connectedComponentsWithStats(leaf_mask, 8)
+        if count <= 1:
+            return unknown
+        largest_label = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
+        leaf_mask = labels == largest_label
+        leaf_area = int(np.count_nonzero(leaf_mask))
+        if leaf_area < 100:
+            return unknown
+
+        # OpenCV hue uses 0..179. These broad ranges flag possible red/brown/yellow pixels.
+        possible_lesions = ((hue <= 26) | (hue >= 158)) & (saturation >= 35) & (value >= 25)
+        lesion_mask = possible_lesions & leaf_mask
+        lesion_mask = cv2.morphologyEx(
+            lesion_mask.astype(np.uint8), cv2.MORPH_OPEN, kernel
+        ).astype(bool)
+        percent = round(
+            100.0 * int(np.count_nonzero(lesion_mask)) / leaf_area, 2
+        )
         level = "low" if percent < 10 else "moderate" if percent < 25 else "high"
         return {
             "level": level, "affected_area_percent": percent,
-            "method": "experimental_hsv_color_heuristic", "validated": False,
-            "note": "Experimental colour estimate only; background and natural leaf colours may affect the result.",
+            "method": "experimental_grabcut_leaf_and_hsv_lesion_segmentation",
+            "validated": False,
+            "note": "Experimental estimate: GrabCut isolates a foreground leaf region and colour rules mark possible lesions. Natural leaf colours, other foreground objects and lighting can affect results.",
         }
     except Exception:
         return unknown
