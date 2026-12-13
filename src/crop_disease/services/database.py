@@ -352,3 +352,8 @@ def database_is_connected() -> bool:
     except Exception:
         # Do not leak connection strings or provider errors through public API responses.
         return False
+
+
+def database_backend() -> str:
+    """Return the configured storage type without exposing its connection details."""
+    return "postgresql" if _database_url() else "sqlite"
