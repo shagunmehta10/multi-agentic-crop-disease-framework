@@ -134,3 +134,17 @@ Project source code: MIT. Dataset terms and licences remain separate.
 - Render's health-check path is configured as `/health`. Render is still configured to deploy `main`; the dataset-only backend fixes remain on `fix/backend-dataset-only` pending review and release.
 - The `DATABASE_URL` and `CROP_DISEASE_MODEL_BASE_URL` variable names are configured on Render, but their secret values and live connectivity are not exposed to repository checks. Confirm PostgreSQL connectivity, ONNX/class-name availability, and image bootstrap through the workflow status and a controlled smoke test before production promotion.
 - This is a live research prototype, not a completed field-ready diagnostic service. Model weights and runtime images are not committed to Git; the deployed service must retrieve its matching model artifacts and provision a manifest-approved smoke-test sample. External evaluation datasets are intentionally excluded from active prediction. The three-agent pipeline must not be described as field-validated.
+
+
+## Presentation and production-readiness checklist
+
+The current implementation is a **research/demo prototype**, not a production diagnostic service.
+
+- Active workflow stages: Vision, Reasoning and Treatment. Monitoring is explicitly deferred because no verified follow-up observation workflow is active. Present it as a planned phase, not a running fourth agent.
+- The tabular catalogue under `data/datasets` is descriptive only. An empty CSV/JSON catalogue does not mean the PlantVillage image sample is absent; the approved image sample is bootstrapped when `POST /workflow/run` is first called, provided the model artifacts and dataset host are reachable.
+- `GET /workflow/status` reports local artifact presence and database connectivity. It does not prove a successful ONNX inference or persistence across a service restart. Run a controlled smoke test before claiming those capabilities are verified.
+- The hosted API currently has public endpoints and no user authentication/authorization. Do not store or expose personal farmer records on this demo deployment. Add identity, per-user case authorization, request throttling and audit logging before a public production launch.
+- Render is configured to deploy `main`, while the dataset-only fixes are on `fix/backend-dataset-only`. The Render Free filesystem is ephemeral. Verify the deployed branch, PostgreSQL connection, model download and image bootstrap before promoting.
+- Production promotion is intentionally blocked until a successful end-to-end smoke test, database persistence check, and security review are complete.
+
+For a presentation, demonstrate the three active stages and clearly state the dataset, model, evidence and field-validation limitations. Do not describe the current model as field-validated or the Monitoring Agent as active.
