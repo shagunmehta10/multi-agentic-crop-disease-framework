@@ -19,3 +19,6 @@
 
 /* Original dataset image shown with its matching report */
 .sample-image{margin:14px 0 18px;background:#f5f7f2;border-radius:12px;overflow:hidden;border:1px solid #e5e9df}.sample-image img{display:block;width:100%;max-height:360px;object-fit:contain;background:#edf1e9}.sample-image figcaption{padding:9px 12px;font-size:11px;color:#68766a}
+
+/* Experimental severity estimate shown separately from disease confidence */
+.severity-panel{display:grid;grid-template-columns:1fr auto;gap:7px 12px;align-items:center;background:#f7f8f4;border:1px solid #e5e9e2;border-radius:10px;padding:13px 15px;margin:14px 0 18px}.severity-label{font-size:12px;font-weight:700;color:#59695d}.severity-pill{font-size:12px;padding:6px 10px;border-radius:20px;text-transform:capitalize}.severity-low{background:#e8f2e7;color:#376744}.severity-moderate{background:#f8f0e2;color:#8a6131}.severity-high{background:#f8e9e6;color:#984c3b}.severity-unknown{background:#edf0eb;color:#657267}.severity-panel p,.severity-panel small{grid-column:1/-1;margin:0;color:#68766a;font-size:12px;line-height:1.5}.severity-panel small{font-size:10px}
