@@ -1,4 +1,4 @@
-"""Run one real ONNX prediction using the deployed public model artifact and pinned smoke dataset."""
+"""Run the real three-agent workflow on one pinned PlantVillage image using the deployed ONNX artifact."""
 from __future__ import annotations
 
 import os
@@ -14,11 +14,12 @@ from crop_disease.agents.vision import (  # noqa: E402
     _load_class_names,
     _model_paths,
     _onnx_model_path,
-    _predict,
 )
 from crop_disease.services.image_dataset_bootstrap import (  # noqa: E402
     bootstrap_plantvillage_test_sample,
 )
+from crop_disease.workflow import workflow  # noqa: E402
+
 
 def main() -> None:
     _download_model_artifacts()
@@ -42,17 +43,36 @@ def main() -> None:
     if not selected:
         raise RuntimeError("The pinned PlantVillage test sample returned no image.")
 
-    label, score = _predict(selected[0], model_path, class_path)
-    if label not in class_names:
-        raise RuntimeError("ONNX inference returned a label outside the model mapping.")
-    if not 0.0 <= score <= 1.0:
-        raise RuntimeError("ONNX inference returned an invalid score.")
+    result = workflow.invoke({
+        "image_path": selected[0],
+        "messages": [],
+        "dataset_source": selected[0],
+        "observation_date": None,
+    })
+    diagnosis = result.get("diagnosis") or {}
+    report = result.get("case_report") or {}
+    if not diagnosis.get("class_name") or diagnosis.get("class_name") not in class_names:
+        raise RuntimeError("The Vision Agent did not return a valid class from the model mapping.")
+    if not report.get("diagnosis") or not report.get("treatment"):
+        raise RuntimeError("The workflow did not build a complete diagnosis and treatment report.")
+    if result.get("treatment_status") not in {
+        "treatment_blocked", "treatment_requires_review", "not_indicated"
+    }:
+        raise RuntimeError("The Treatment Agent did not return an explicit safety-gate status.")
+    if report["treatment"].get("chemical_dosages_generated") is not False:
+        raise RuntimeError("The report must never contain generated chemical dosages.")
 
     print(
-        "REAL ONNX SMOKE TEST PASSED: "
-        f"label={label}; score={score:.4f}; "
-        f"classes={len(class_names)}; dataset={manifest['dataset']}@{manifest['revision']}"
+        "REAL WORKFLOW SMOKE TEST PASSED: "
+        f"prediction={diagnosis['class_name']}; "
+        f"score={diagnosis.get('confidence', 0):.4f}; "
+        f"evidence={result.get('evidence_status')}; "
+        f"treatment={result.get('treatment_status')}; "
+        f"report_schema={report.get('schema_version')}; "
+        f"classes={len(class_names)}; "
+        f"dataset={manifest['dataset']}@{manifest['revision']}"
     )
+
 
 if __name__ == "__main__":
     main()
