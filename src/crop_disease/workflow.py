@@ -273,7 +273,10 @@ def run_dataset_vision_batch(root: str | Path | None = None, limit: int = MAX_DA
         })
         report = result.get("case_report") or {}
         diagnosis = result.get("diagnosis") or {}
-        case = save_case(report, crop=diagnosis.get("crop"), location=None)
+        case = save_case(
+            report, crop=diagnosis.get("crop"), location=None,
+            image_bytes=Path(image_path).read_bytes(),
+        )
         case_report = result.get("case_report") or {}
         evidence_report = case_report.get("evidence") or {}
         treatment_report = case_report.get("treatment") or {}
