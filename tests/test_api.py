@@ -150,4 +150,4 @@ def test_manual_farmer_updates_are_disabled_until_monitoring_phase():
         json={"observed_on": "2026-12-10", "reported_trend": "stable"},
     )
     assert response.status_code == 410
-    assert "Monitoring Agent" in response.json()["detail"]
+    assert "monitoring is deferred" in response.json()["detail"].lower()
