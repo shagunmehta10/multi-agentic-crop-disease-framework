@@ -59,6 +59,19 @@ def init_database() -> None:
             "ON diagnosis_cases(created_at DESC)"
         )
         connection.execute("""
+            CREATE TABLE IF NOT EXISTS case_images (
+                case_id TEXT PRIMARY KEY REFERENCES diagnosis_cases(id) ON DELETE CASCADE,
+                media_type TEXT NOT NULL,
+                image_bytes BYTEA NOT NULL
+            )
+        """ if postgres else """
+            CREATE TABLE IF NOT EXISTS case_images (
+                case_id TEXT PRIMARY KEY REFERENCES diagnosis_cases(id) ON DELETE CASCADE,
+                media_type TEXT NOT NULL,
+                image_bytes BLOB NOT NULL
+            )
+        """)
+        connection.execute("""
             CREATE TABLE IF NOT EXISTS case_observations (
                 id TEXT PRIMARY KEY,
                 case_id TEXT NOT NULL REFERENCES diagnosis_cases(id) ON DELETE CASCADE,
@@ -141,7 +154,7 @@ def list_processed_dataset_sources() -> set[str]:
 
 
 def save_case(report: dict[str, Any], *, crop: str | None = None,
-              location: str | None = None) -> dict[str, Any]:
+              location: str | None = None, image_bytes: bytes | None = None) -> dict[str, Any]:
     init_database()
     diagnosis = report.get("diagnosis") or {}
     created = datetime.now(timezone.utc)
@@ -169,7 +182,43 @@ def save_case(report: dict[str, Any], *, crop: str | None = None,
                         {placeholder}, {placeholder}, {placeholder})""",
             (*values, report_value),
         )
+    if image_bytes:
+        source = (report.get("context") or {}).get("dataset_source")
+        import mimetypes
+        media_type = mimetypes.guess_type(source)[0] if isinstance(source, str) else None
+        save_case_image(case["id"], image_bytes, media_type or "image/jpeg")
     return case
+
+
+def save_case_image(case_id: str, image_bytes: bytes, media_type: str) -> None:
+    """Persist a report image alongside its durable case record."""
+    if not image_bytes:
+        raise ValueError("Image content is empty.")
+    init_database()
+    placeholder = "%s" if _database_url() else "?"
+    with _connect() as connection:
+        connection.execute(
+            f"""INSERT INTO case_images (case_id, media_type, image_bytes)
+                VALUES ({placeholder}, {placeholder}, {placeholder})
+                ON CONFLICT(case_id) DO UPDATE SET
+                    media_type = excluded.media_type,
+                    image_bytes = excluded.image_bytes""",
+            (case_id, media_type, image_bytes),
+        )
+
+
+def get_case_image(case_id: str) -> tuple[bytes, str] | None:
+    """Read a report image from durable database storage."""
+    init_database()
+    placeholder = "%s" if _database_url() else "?"
+    with _connect() as connection:
+        row = connection.execute(
+            f"SELECT image_bytes, media_type FROM case_images WHERE case_id = {placeholder}",
+            (case_id,),
+        ).fetchone()
+    if row is None:
+        return None
+    return bytes(row["image_bytes"]), str(row["media_type"])
 
 
 def save_case_observation(
