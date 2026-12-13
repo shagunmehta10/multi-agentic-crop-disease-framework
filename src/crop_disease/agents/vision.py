@@ -215,6 +215,37 @@ def _predict(image_path: str, model_path: Path, class_path: Path) -> tuple[str, 
     return _validated_label(outputs, class_names)
 
 
+
+def _estimate_experimental_severity(image_path: str) -> dict:
+    """Estimate discoloured-pixel coverage; experimental, not a validated lesion model."""
+    unknown = {
+        "level": "unknown", "affected_area_percent": None,
+        "method": "experimental_hsv_color_heuristic", "validated": False,
+        "note": "Experimental colour estimate only; not a validated disease-severity measurement.",
+    }
+    try:
+        from PIL import Image
+        with Image.open(image_path) as source:
+            source.thumbnail((512, 512))
+            hsv = np.asarray(source.convert("HSV"), dtype=np.uint8)
+        hue = hsv[:, :, 0].astype(np.int16)
+        saturation, value = hsv[:, :, 1], hsv[:, :, 2]
+        candidates = (saturation >= 45) & (value >= 35)
+        total = int(np.count_nonzero(candidates))
+        if total < 100:
+            return unknown
+        discoloured = (hue <= 37) | (hue >= 225)
+        percent = round(100.0 * int(np.count_nonzero(candidates & discoloured)) / total, 2)
+        level = "low" if percent < 10 else "moderate" if percent < 25 else "high"
+        return {
+            "level": level, "affected_area_percent": percent,
+            "method": "experimental_hsv_color_heuristic", "validated": False,
+            "note": "Experimental colour estimate only; background and natural leaf colours may affect the result.",
+        }
+    except Exception:
+        return unknown
+
+
 def vision_agent(state: CropWorkflowState) -> CropWorkflowState:
     image_path = state.get("image_path")
     if not image_path:
@@ -260,7 +291,9 @@ def vision_agent(state: CropWorkflowState) -> CropWorkflowState:
             ],
         }
 
+    severity_assessment = _estimate_experimental_severity(image_path)
     diagnosis = {
+        "severity_assessment": severity_assessment,
         "class_name": label,
         "crop": crop,
         "disease": disease,
