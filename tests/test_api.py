@@ -309,3 +309,25 @@ def test_workflow_status_does_not_call_images_ready_without_model(monkeypatch, t
     assert payload["dataset_image_bootstrap"] == "available"
     assert payload["workflow_ready"] is False
     assert any("Model files" in item for item in payload["workflow_blockers"])
+
+
+def test_cors_allows_only_the_agromind_dashboard_origin():
+    allowed = client.options(
+        "/health",
+        headers={
+            "Origin": "https://agromultiagent.vercel.app",
+            "Access-Control-Request-Method": "GET",
+            "Access-Control-Request-Headers": "accept",
+        },
+    )
+    assert allowed.headers.get("access-control-allow-origin") == "https://agromultiagent.vercel.app"
+
+    denied = client.options(
+        "/health",
+        headers={
+            "Origin": "https://unrelated-project.vercel.app",
+            "Access-Control-Request-Method": "GET",
+            "Access-Control-Request-Headers": "accept",
+        },
+    )
+    assert "access-control-allow-origin" not in denied.headers
