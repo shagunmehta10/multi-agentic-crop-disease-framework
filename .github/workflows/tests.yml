@@ -26,3 +26,24 @@ jobs:
         run: node --check web/app.js
       - name: Run test suite
         run: python -m pytest -q
+
+  model-smoke:
+    needs: test
+    runs-on: ubuntu-latest
+    env:
+      CROP_DISEASE_MODEL_BASE_URL: https://br-curly-bar-biw8ogw7.storage.c-5.ap-southeast-1.aws.neon.tech/agromultiagent-models/models
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install runtime dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install -e .
+      - name: Download model and run real ONNX inference on pinned PlantVillage sample
+        run: python scripts/smoke_test_onnx.py
