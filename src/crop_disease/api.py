@@ -14,7 +14,7 @@ from crop_disease.services.database import (
 from crop_disease.services.runtime_memory import memory_status
 from crop_disease.services.dataset_catalog import inspect_dataset_directory, analyse_datasets
 from crop_disease.workflow import DEFAULT_IMAGE_DATASET_DIR, discover_dataset_images, run_dataset_vision_batch
-from crop_disease.agents.vision import _model_paths, _onnx_model_path
+from crop_disease.agents.vision import _load_class_names, _model_paths, _onnx_model_path
 
 _WORKFLOW_LOCK = Lock()
 
@@ -114,11 +114,20 @@ def workflow_status():
     model_path, class_path = _model_paths()
     onnx_path = _onnx_model_path()
     model_runtime = (
-        "onnx" if onnx_path.is_file()
-        else "keras" if model_path.is_file()
+        "onnx" if onnx_path.is_file() and onnx_path.stat().st_size > 0
+        else "keras" if model_path.is_file() and model_path.stat().st_size > 0
         else None
     )
-    model_ready = bool(model_runtime and class_path.is_file())
+    class_names_valid = False
+    class_names_count = 0
+    if class_path.is_file() and class_path.stat().st_size > 0:
+        try:
+            class_names = _load_class_names(class_path)
+            class_names_count = len(class_names)
+            class_names_valid = True
+        except (OSError, ValueError, json.JSONDecodeError):
+            class_names_valid = False
+    model_ready = bool(model_runtime and class_names_valid)
     dataset_image_status = (
         "ready" if images
         else "pending_bootstrap" if model_ready
@@ -153,8 +162,9 @@ def workflow_status():
         "model_artifacts": {
             "ready": model_ready,
             "runtime": model_runtime,
-            "class_names_available": class_path.is_file(),
-            "status": "ready" if model_ready else "pending_or_missing",
+            "class_names_available": class_names_valid,
+            "class_count": class_names_count,
+            "status": "ready" if model_ready else "pending_or_invalid",
         },
         "database_status": {
             "connected": database_connected,
