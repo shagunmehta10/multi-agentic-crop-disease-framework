@@ -194,7 +194,7 @@ function renderCaseDetail(item) {
     '<div class="detail-head"><div><span class="eyebrow">CROP REPORT</span><h2>' +
     escapeHTML(crop + " · " + disease) + '</h2><p>' +
     escapeHTML(prettyDate(item.created_at)) + '</p></div></div>' +
-    '<div class="severity-panel"><span class="severity-label">Experimental visual severity</span><strong class="severity-pill severity-' + escapeHTML(severityLevel) + '">' + escapeHTML(severityText) + '</strong><p>' + escapeHTML(severityPercent) + '</p><small>Experimental segmentation estimate only. Not validated and not used to decide treatment.</small></div>' +
+    '<div class="severity-panel"><span class="severity-label">Experimental visual severity</span><strong class="severity-pill severity-' + escapeHTML(severityLevel) + '">' + escapeHTML(severityText) + '</strong><p>' + escapeHTML(severityPercent) + '</p><small>' + escapeHTML(severity.note || "Experimental segmentation estimate only. Not validated and not used to decide treatment.") + ' Not validated and not used to decide treatment.</small></div>' +
     '<figure class="sample-image"><img src="' + escapeHTML(imageUrl) + '" alt="Sample crop image used for this report" loading="lazy" onerror="this.closest(\'figure\').remove()"><figcaption>Sample image used for this report</figcaption></figure>' +
     '<section class="report-section"><h3>What AgroMind found</h3><p>' +
     escapeHTML("The system identified " + disease.replaceAll("_", " ") + " in a sample image of " + crop + ".") +
