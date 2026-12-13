@@ -1,152 +1,242 @@
-# AgroMultiAgent — Automated Crop Disease Intelligence
+# AgroMind — Multi-Agentic Crop Disease Detection Framework
 
-AgroMultiAgent is a research prototype that predicts crop-disease classes from the approved PlantVillage image dataset, retrieves reviewed agricultural evidence, and applies a conservative treatment-safety gate. The current workflow is **dataset-driven automation**: the dashboard processes approved images already stored in the backend dataset directory; it does not require a new image upload for each run.
+AgroMind is a dataset-driven research prototype for crop disease classification and evidence-based treatment safety review. It uses approved PlantVillage images, a MobileNetV2 classifier, agricultural evidence retrieval and a multi-agent workflow.
 
- > **Research status:** The PlantVillage MobileNetV2 baseline previously achieved 94.67% accuracy on its held-out PlantVillage test split. This is not field accuracy. The current classifier is limited to the 38 PlantVillage classes and must not be described as a validated all-crop or field-ready diagnostic system.
+> **Research limitation:** The classifier supports the 38 PlantVillage classes. Performance on PlantVillage does not establish accuracy on real farm photographs. AgroMind is a research/demo prototype, not a field-validated diagnostic service.
 
-## Current architecture
+## 1. Current system scope
+
+- **Image source:** approved PlantVillage images already available in the backend dataset directory. The current dashboard workflow does not diagnose arbitrary farmer uploads.
+- **Vision model:** MobileNetV2; ONNX Runtime is used for production inference when the ONNX artifact is available.
+- **Evidence retrieval:** TF-IDF is the default retrieval method. Chroma is an optional backend only when configured and its optional dependencies are installed.
+- **Treatment:** an independent safety gate checks evidence quality and authorization. The system does not generate pesticide dosages.
+- **Weather:** no NASA POWER or other external weather API is used in the current dataset-only workflow.
+- **Monitoring:** the Monitoring Agent phase is deferred. Reports may indicate monitoring is deferred; this is not an active automated follow-up pipeline.
+- **Storage:** case reports and report-image bytes are stored through the database service. PostgreSQL is required for durable hosted storage; SQLite is intended for local development.
+
+## 2. Architecture
 
 ```text
-Approved PlantVillage image dataset
-              |
-         Vision Agent
-     MobileNetV2 classifier
-              |
-     crop + disease prediction
-              |
-       Reasoning Agent
-   reviewed agricultural evidence
-              |
-       Treatment Agent
-    independent safety gate
-              |
-       Dashboard + case history
+Approved PlantVillage image
+          |
+          v
+   FastAPI backend (api.py)
+          |
+          v
+ LangGraph Workflow Orchestrator
+          |
+          v
+      Vision Agent
+ MobileNetV2 / ONNX Runtime
+          |
+   crop + disease prediction
+          |
+          v
+     Reasoning Agent <------ Retrieval service
+          |                    (TF-IDF default;
+          |                     Chroma optional)
+          v
+     Treatment Agent
+   evidence + safety gate
+          |
+          v
+    Reporting service
+          |
+          v
+     Database service
+   +-------------------+
+   | case report       |
+   | report image bytes|
+   +-------------------+
+          |
+          v
+   FastAPI case endpoints
+          |
+          v
+    Web dashboard
 ```
 
-The current LangGraph workflow runs three stages: Vision → Evidence/Reasoning → Treatment safety. The Monitoring Agent is intentionally deferred. It does not infer missing soil/weather values, join unrelated records, generate pesticide dosages, or claim treatment effectiveness.
+### Workflow sequence
 
-## Active dataset and evidence sources
+1. The API receives a workflow request.
+2. The orchestrator discovers approved dataset images and checks which images already have saved reports.
+3. The Vision Agent preprocesses an image and predicts one of the model's known classes.
+4. The Reasoning Agent retrieves relevant agricultural records and evaluates whether the evidence matches the crop and disease.
+5. The Treatment Agent independently checks diagnosis, source quality, review status and applicable authorization. It can block treatment guidance when checks are not satisfied.
+6. The reporting logic assembles the results into a structured case report.
+7. The database service saves the report and the image bytes.
+8. The dashboard retrieves the report and its image through the API.
 
-The active prediction pipeline uses **PlantVillage** only. The existing MobileNetV2 classifier was trained on the PlantVillage color configuration with 38 classes. It is the only image dataset currently registered for prediction.
+The shared workflow state carries image information, predictions, evidence, treatment decisions, status and report data between workflow stages. The orchestrator controls execution order and passes the updated state to the next stage.
 
-ICAR and CABI are retained as **agricultural evidence references**, not prediction or model-training datasets. The Reasoning and Treatment agents can use individually reviewed source records from `data/knowledge_base/agricultural_guidance.json`. A registry entry does not mean that a source has been downloaded or that it authorizes a treatment.
+## 3. Codebase guide
 
-The following candidates are intentionally excluded from the active pipeline: PlantDoc, ETH wheat time-series, the unverified Zenodo soil/weather candidate, government data portals that do not identify a specific dataset, PlantExpertVQA, IXR Crop Disease Q&A, ICAR rice/maize images not mapped to the current classifier, and weather/soil feeds. They can be reconsidered only after a separate validation and integration review.
+### Backend and orchestration
 
-## Optional descriptive tabular catalogue (not used for prediction)
+| File | Responsibility |
+|---|---|
+| `src/crop_disease/api.py` | FastAPI application and HTTP endpoints. Connects the dashboard to workflow, dataset and case-history services. |
+| `src/crop_disease/workflow.py` | LangGraph orchestration, approved image discovery, batch selection, duplicate-processing checks, memory guard and report persistence. |
+| `src/crop_disease/state.py` | Shared typed state used to pass data between workflow nodes. |
+| `src/crop_disease/agents/vision.py` | Image preprocessing, model loading and crop-disease classification. |
+| `src/crop_disease/agents/reasoning.py` | Evaluates the prediction and relevant agricultural evidence. |
+| `src/crop_disease/agents/treatment.py` | Applies independent evidence and treatment-safety checks; blocks unsupported recommendations. |
 
-Optional CSV/JSON files may be placed under `data/datasets/` for descriptive catalogue reports only. They are not model inputs and do not affect image predictions. Do not put raw datasets in Git. The scanner recognises common column names for:
+### Backend services
 
-- Crop and disease labels
-- Observation date and location
-- Temperature, humidity and rainfall
-- Soil pH, moisture, type, nitrogen, phosphorus and potassium
+| File | Responsibility |
+|---|---|
+| `src/crop_disease/services/database.py` | SQLite/PostgreSQL access and persistence for cases, report images, observations and feedback. |
+| `src/crop_disease/services/dataset_catalog.py` | Inspects optional CSV/JSON datasets and their metadata/columns. |
+| `src/crop_disease/services/image_dataset_bootstrap.py` | Prepares a small pinned PlantVillage-derived test sample when the approved image directory needs bootstrapping. |
+| `src/crop_disease/services/retrieval.py` | Retrieves agricultural evidence; TF-IDF is the default and Chroma is optional. |
+| `src/crop_disease/services/reporting.py` | Builds the structured report from workflow results. |
+| `src/crop_disease/services/runtime_memory.py` | Reports process/container memory and supports the workflow memory guard. |
+| `src/crop_disease/services/image_quality.py` | Calculates image-quality indicators such as dimensions, brightness, contrast and focus. It does not classify disease. |
+| `src/crop_disease/services/training.py` | Validates training dataset structure and split/class consistency. |
+| `src/crop_disease/services/experiment_tracking.py` | Records experiment metadata and artifact fingerprints. |
 
-The CSV/JSON scanner is a separate descriptive catalogue only; it does not train the classifier, select a prediction model, or feed weather/soil values into disease prediction. It does not automatically combine separate datasets.
+### Frontend
 
-Set `CROP_DISEASE_DATASET_DIR` only if the descriptive catalogue directory is outside the default `data/datasets` path.
+| File | Responsibility |
+|---|---|
+| `web/index.html` | Dashboard page structure and navigation. |
+| `web/styles.css` | Layout, typography, colors, responsive styling and report presentation. |
+| `web/app.js` | Calls the backend API, loads reports, handles dashboard interactions and requests report images. |
 
+### Model and dataset scripts
 
-### Dataset separation and evidence policy
+| File | Responsibility |
+|---|---|
+| `scripts/download_plantvillage.py` | Downloads/exports PlantVillage data and creates the training, validation and test structure. |
+| `scripts/train_vision.py` | Trains the MobileNetV2 image classifier. |
+| `scripts/export_onnx.py` | Exports the trained model to ONNX and checks output consistency. |
+| `scripts/smoke_test_onnx.py` | Exercises a real ONNX prediction through the active multi-agent workflow. |
+| `scripts/bootstrap_public_datasets.py` | Provides the dataset bootstrap command used to prepare approved sample resources. |
 
-1. **Prediction:** PlantVillage supplies the image classes used by the current MobileNetV2 model. Do not feed images from other datasets into this model unless their labels are explicitly mapped and a separate evaluation has passed.
-2. **Treatment evidence:** only individually reviewed, traceable records in `data/knowledge_base/agricultural_guidance.json` may support disease-specific treatment review. Prioritize ICAR, NIPHM, state agricultural universities and rights-reviewed CABI Plantwise/PMDG documents. General IPM sources do not authorize crop-specific prescriptions.
+### Configuration, data and tests
 
-No external weather API, context-only QA dataset, or unverified candidate dataset is loaded during prediction. No treatment recommendation is generated from dataset similarity alone.
+| Path | Responsibility |
+|---|---|
+| `requirements.txt` | Backend/runtime and test dependencies. |
+| `requirements-ml.txt` | Additional model-training dependencies. |
+| `requirements-rag.txt` | Optional retrieval dependencies. |
+| `pyproject.toml` | Python project/package configuration. |
+| `data/datasets/registry.json` | Dataset registry metadata; it does not itself choose model inputs. |
+| `data/knowledge_base/agricultural_guidance.json` | Agricultural evidence records used by retrieval and safety checks. |
+| `data/image_datasets/dataset_manifest.json` | Generated manifest recording approved sample-image provenance. |
+| `tests/` | Unit and integration tests for API, agents, database, retrieval, reporting, image bootstrap and workflow. |
+| `.github/workflows/tests.yml` | GitHub Actions pipeline: dependency installation, frontend syntax check, Python tests and ONNX workflow smoke test. |
 
-### Bootstrap the prediction images
+## 4. Agents and responsibilities
 
-Install the project requirements and configure the matching model artifacts. Then run the same version-pinned PlantVillage-derived smoke-test bootstrap used by the API:
+| Agent | Input | Main work | Output |
+|---|---|---|---|
+| Vision | Approved leaf image | Preprocesses image and runs MobileNetV2/ONNX inference | Predicted class, crop/disease label and model score |
+| Reasoning | Vision result | Retrieves and checks relevant agricultural evidence | Evidence status and reasoning summary |
+| Treatment | Diagnosis and evidence | Independently checks source validity, review and authorization | Safe guidance status, or a blocked/review status |
+| Monitoring | Future linked observations | **Deferred in current implementation** | No active automated progression result |
 
-```powershell
-python scripts/bootstrap_public_datasets.py --include-plantvillage-images --image-limit 24
-```
+The currently active processing path is Vision → Reasoning → Treatment. Do not present Monitoring as an active fourth processing stage.
 
-The sample is taken only from the pinned `geraldmc/plantvillage-tiny` held-out test split and is filtered against the deployed model's exact `class_names.json`. Its manifest records dataset revision, split, class labels and approved file paths. It is for runtime smoke testing only, not independent model evaluation. The model itself was trained on the PlantVillage color configuration from `mohanty/PlantVillage`. Dataset files and model artifacts are not committed to Git; the Render Free filesystem is ephemeral, so the service may need to provision the small sample and model artifacts again after a restart.
+## 5. Dataset and evidence policy
 
-## API
+### Prediction dataset
 
-- `GET /health` — service health
-- `GET /workflow/status` — current automated workflow status
-- `GET /datasets` — inspect installed CSV/JSON files
-- `GET /datasets/registry` — active prediction dataset and treatment evidence source register
-- `POST /datasets/analyse` — descriptive crop/disease summary
-- `POST /workflow/run` — run Vision, evidence/Reasoning and Treatment safety stages
-- `GET /docs` — interactive API documentation
+The active classifier is based on the PlantVillage color dataset and its 38 classes. The model's class mapping must match the dataset labels used by the trained model. The small `geraldmc/plantvillage-tiny` pinned sample used by bootstrap/smoke tests is a runtime test sample, not the full training dataset and not an independent evaluation dataset.
 
-The image-upload diagnosis route and all external weather API routes are removed. Prediction uses the approved local PlantVillage image dataset only.
+### Agricultural evidence
 
-## Local setup
+ICAR, CABI and other agricultural references are evidence sources only when represented by reviewed records in `data/knowledge_base/agricultural_guidance.json`. They are not image-training datasets. A registry entry or text-similarity match alone does not authorize a treatment recommendation.
 
-Use Python 3.12:
+### Optional tabular catalogue
+
+Optional CSV/JSON files under `data/datasets/` are inspected for descriptive catalogue/reporting purposes. The catalogue does not automatically merge unrelated files, infer missing values or feed weather/soil values into image classification. It is separate from the PlantVillage image prediction pipeline.
+
+No external weather API is used in the current workflow.
+
+## 6. Image and case persistence
+
+When a dataset image is processed, the workflow passes its image bytes to `save_case()`. The database service stores the report in the case-history table and the associated image bytes in `case_images`.
+
+The image endpoint, `GET /cases/{case_id}/image`, first retrieves the saved bytes from the database. For older records without stored image bytes, it can attempt a restricted recovery from the approved local PlantVillage sample and persist the recovered bytes. Recovery can fail if the original approved image is no longer present or cannot be recreated. PostgreSQL is needed for persistence across hosted service restarts; Render's local filesystem is ephemeral.
+
+## 7. API endpoints
+
+| Method and path | Purpose |
+|---|---|
+| `GET /health` | Basic backend health check |
+| `GET /workflow/status` | Reports workflow readiness and blockers |
+| `GET /datasets` | Inspects the descriptive CSV/JSON catalogue |
+| `GET /datasets/registry` | Returns dataset registry metadata |
+| `GET /datasets/images` | Lists approved dataset images |
+| `POST /datasets/analyse` | Runs descriptive dataset analysis |
+| `POST /workflow/run` | Runs the dataset-driven workflow |
+| `GET /cases` | Lists saved case reports |
+| `GET /cases/{case_id}` | Retrieves one case report |
+| `GET /cases/{case_id}/image` | Retrieves the report image |
+| `GET /docs` | Interactive FastAPI documentation |
+
+The exact request parameters and response schemas are documented by the running API's OpenAPI page.
+
+## 8. Local setup
+
+Use Python 3.12.
 
 ```powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\Activate.ps1
+.\\.venv\\Scripts\\Activate.ps1
 python -m pip install --upgrade pip
 pip install -r requirements.txt
-$env:PYTHONPATH = "$PWD\src"
+$env:PYTHONPATH = "$PWD\\src"
 uvicorn crop_disease.api:app --reload
 ```
 
-Open http://127.0.0.1:8000/ for the dashboard or http://127.0.0.1:8000/docs for the API.
+Open:
 
-## Evaluation and safety
+- Dashboard/API root: http://127.0.0.1:8000/
+- API documentation: http://127.0.0.1:8000/docs
+- Health check: http://127.0.0.1:8000/health
 
-- Use leakage-safe splits grouped by farm, plot, time or source where appropriate.
-- Report macro-F1, per-class recall, confusion matrix, class support and calibration—not accuracy alone.
-- Keep external evaluation separate from training.
-- Never describe a model score as a disease probability unless calibrated and validated.
-- Treatment guidance must be crop-, disease- and region-specific, sourced, and reviewed by a qualified person.
-- Monitoring must use linked observations with valid dates and identifiers. It must not infer improvement from unrelated records.
-- Dataset licences are separate from the MIT licence for this repository. Preserve attribution and follow each source's terms.
+Configure the database and model artifact environment variables using the deployment's secret manager or a local `.env` file. Never commit credentials, database URLs containing passwords, model-host tokens or private dataset files.
 
-## Repository structure
+## 9. Tests and verification
 
-```text
-src/crop_disease/
-  agents/                 # Existing specialist agent modules
-  services/dataset_catalog.py
-  api.py
-  workflow.py             # Automated dataset LangGraph workflow
-data/datasets/registry.json
-web/                      # Simple, muted dashboard for Vercel
-tests/                    # API and workflow tests
-docs/                     # Dataset and methodology documentation
+Run the Python tests:
+
+```powershell
+$env:PYTHONPATH = "$PWD\\src"
+python -m pytest -q
 ```
 
-## Model documentation
+Check frontend JavaScript syntax:
 
-The active model's training, evaluation limits, and provenance are documented in `docs/vision-training.md` and `docs/model-card-mobilenetv2.md`. Inactive PlantDoc and ETH wheat evaluation guides were removed because their workflows and referenced scripts are not part of this repository's supported implementation.
+```powershell
+node --check web/app.js
+```
 
-## License
+The GitHub Actions workflow also runs `scripts/smoke_test_onnx.py` after the Python test suite passes. A successful health endpoint alone does not prove model inference, agent integration, PostgreSQL image persistence or dashboard image rendering. Verify those separately before claiming the complete system is working.
 
-Project source code: MIT. Dataset terms and licences remain separate.
+## 10. Model limitations and safety
 
+- The 38-class PlantVillage model is not an all-crop classifier.
+- PlantVillage test performance is not equivalent to field performance.
+- A softmax score is not a calibrated disease probability unless calibration has been separately evaluated.
+- Treatment guidance must be crop-, disease- and region-relevant, traceable and reviewed. The application must block unsupported guidance.
+- Do not generate pesticide dosages or claim treatment effectiveness without authoritative, applicable evidence.
+- Monitoring requires correctly linked follow-up observations and is deferred in this version.
+- The demo API does not provide a complete farmer identity/access-control system. Do not store sensitive personal farmer records in a public deployment without authentication and per-user authorization.
 
-## Deployment status (13 December 2026)
+## 11. Deployment
 
-- Dashboard: https://agromultiagent.vercel.app
-- API: https://agromultiagent.onrender.com
-- API health endpoint: https://agromultiagent.onrender.com/health
-- API documentation: https://agromultiagent.onrender.com/docs
-- The live Vercel/Render deployment still uses `main`. Dataset-only backend and dashboard fixes are being reviewed in PR #3 and have not been merged or deployed.
-- Render's health-check path is configured as `/health`. Render is still configured to deploy `main`; the dataset-only backend fixes remain on `fix/backend-dataset-only` pending review and release.
-- The `DATABASE_URL` and `CROP_DISEASE_MODEL_BASE_URL` variable names are configured on Render, but their secret values and live connectivity are not exposed to repository checks. Confirm PostgreSQL connectivity, ONNX/class-name availability, and image bootstrap through the workflow status and a controlled smoke test before production promotion.
-- This is a live research prototype, not a completed field-ready diagnostic service. Model weights and runtime images are not committed to Git; the deployed service must retrieve its matching model artifacts and provision a manifest-approved smoke-test sample. External evaluation datasets are intentionally excluded from active prediction. The three-agent pipeline must not be described as field-validated.
+The frontend and backend are deployed separately. Configure the frontend's API base URL to point to the deployed FastAPI service. The backend requires a persistent PostgreSQL database for durable case and image storage, plus access to the matching model artifacts and approved dataset sample.
 
+- Frontend: [AgroMind dashboard](https://aagromind.netlify.app/)
+- Backend health: [Render API health](https://agromultiagent.onrender.com/health)
+- API documentation: [FastAPI docs](https://agromultiagent.onrender.com/docs)
 
-## Presentation and production-readiness checklist
+Deployment status can change independently of the source code. Confirm the deployed commit, database connectivity, model artifacts, workflow smoke test and report-image endpoint before a presentation or production release.
 
-The current implementation is a **research/demo prototype**, not a production diagnostic service.
+## 12. License
 
-- Active workflow stages: Vision, Reasoning and Treatment. Monitoring is explicitly deferred because no verified follow-up observation workflow is active. Present it as a planned phase, not a running fourth agent.
-- The tabular catalogue under `data/datasets` is descriptive only. An empty CSV/JSON catalogue does not mean the PlantVillage image sample is absent; the approved image sample is bootstrapped when `POST /workflow/run` is first called, provided the model artifacts and dataset host are reachable.
-- `GET /workflow/status` reports local artifact presence and database connectivity. It does not prove a successful ONNX inference or persistence across a service restart. Run a controlled smoke test before claiming those capabilities are verified.
-- The status response now includes `workflow_ready` and `workflow_blockers`. It marks the pipeline ready only when approved images, model artifacts/class mapping, and the database are available. The model check is explicitly a file-presence/class-mapping check, not an inference test.
-- A malformed image-dataset manifest is rejected safely. If case-history storage is unavailable, the batch returns `database_unavailable` without processing images or creating unsaved reports.
-- The hosted API currently has public endpoints and no user authentication/authorization. Do not store or expose personal farmer records on this demo deployment. Add identity, per-user case authorization, request throttling and audit logging before a public production launch.
-- Render is configured to deploy `main`, while the dataset-only fixes are on `fix/backend-dataset-only`. The Render Free filesystem is ephemeral. Verify the deployed branch, PostgreSQL connection, model download and image bootstrap before promoting.
-- Production promotion is intentionally blocked until a successful end-to-end smoke test, database persistence check, and security review are complete.
-
-For a presentation, demonstrate the three active stages and clearly state the dataset, model, evidence and field-validation limitations. Do not describe the current model as field-validated or the Monitoring Agent as active.
+Project source code: MIT. Dataset licences and source-document terms are separate. Preserve dataset attribution and comply with the licence and usage conditions of every external dataset and evidence source.
