@@ -4,34 +4,19 @@ import os
 from pathlib import Path
 from threading import Lock
 
-from datetime import date
-from typing import Literal
-
 from fastapi import FastAPI, HTTPException, Query
-from pydantic import BaseModel, Field
 from fastapi.middleware.cors import CORSMiddleware
 
 from crop_disease import __version__
 from crop_disease.services.database import (
-    get_case, list_cases, save_case_feedback, list_case_feedback, update_case_report,
-    list_processed_dataset_sources,
+    count_cases, database_backend, database_is_connected, get_case, list_cases, list_processed_dataset_sources,
 )
 from crop_disease.services.runtime_memory import memory_status
-from crop_disease.services.weather import fetch_nasa_power_daily, WeatherDataError
 from crop_disease.services.dataset_catalog import inspect_dataset_directory, analyse_datasets
 from crop_disease.workflow import DEFAULT_IMAGE_DATASET_DIR, discover_dataset_images, run_dataset_vision_batch
-from crop_disease.agents.monitoring import monitoring_agent
-from crop_disease.agents.reasoning import reasoning_agent
-from crop_disease.agents.treatment import treatment_agent
+from crop_disease.agents.vision import _load_class_names, _model_paths, _onnx_model_path
 
 _WORKFLOW_LOCK = Lock()
-
-class FarmerFeedback(BaseModel):
-    observed_on: date
-    reported_trend: Literal["improving", "stable", "worsening", "uncertain"]
-    notes: str | None = Field(default=None, max_length=1000)
-
-
 
 app = FastAPI(
     title="AgroMultiAgent",
@@ -41,10 +26,9 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["https://agromultiagent.vercel.app"],
-    allow_origin_regex=r"https://.*\.vercel\.app",
     allow_credentials=False,
     allow_methods=["GET", "POST", "OPTIONS"],
-    allow_headers=["*"],
+    allow_headers=["Accept", "Content-Type"],
 )
 
 
@@ -66,7 +50,7 @@ def api_root():
             "dataset_analysis": "POST /datasets/analyse",
             "run_three_agents": "POST /workflow/run",
             "case_history": "GET /cases",
-            "weather_daily": "GET /weather/power/daily",
+            "readiness": "GET /workflow/status",
         },
     }
 
@@ -108,48 +92,106 @@ def _evidence_metrics():
 
 @app.get("/workflow/status", tags=["workflow"])
 def workflow_status():
+    """Report actual runtime readiness without failing when storage is unavailable."""
     catalog = inspect_dataset_directory()
     images = discover_dataset_images()
-    processed_sources = list_processed_dataset_sources()
-    processed_count = sum(
-        os.path.normcase(os.path.abspath(str(path))) in processed_sources
-        for path in images
+
+    database_connected = database_is_connected()
+    processed_count = None
+    if database_connected:
+        try:
+            processed_sources = list_processed_dataset_sources()
+            processed_count = sum(
+                os.path.normcase(os.path.abspath(str(path))) in processed_sources
+                for path in images
+            )
+        except Exception:
+            # Keep the status endpoint useful during a database outage.
+            database_connected = False
+            processed_count = None
+
+    model_path, class_path = _model_paths()
+    onnx_path = _onnx_model_path()
+    model_runtime = (
+        "onnx" if onnx_path.is_file() and onnx_path.stat().st_size > 0
+        else "keras" if model_path.is_file() and model_path.stat().st_size > 0
+        else None
     )
+    class_names_valid = False
+    class_names_count = 0
+    if class_path.is_file() and class_path.stat().st_size > 0:
+        try:
+            class_names = _load_class_names(class_path)
+            class_names_count = len(class_names)
+            class_names_valid = True
+        except (OSError, ValueError, json.JSONDecodeError):
+            class_names_valid = False
+    model_ready = bool(model_runtime and class_names_valid)
+    dataset_image_status = (
+        "ready" if images and model_ready
+        else "blocked_model_artifacts" if not model_ready
+        else "pending_bootstrap"
+    )
+    workflow_blockers = []
+    if not model_ready:
+        workflow_blockers.append("Model files or class-name mapping are missing or invalid.")
+    if not images:
+        workflow_blockers.append("No approved PlantVillage smoke-test images are installed yet.")
+    if not database_connected:
+        workflow_blockers.append("Case-history database is unavailable; reports cannot be safely persisted.")
+
     return {
         "mode": "automated_dataset_multi_agent",
         "image_upload_required": False,
-        "external_weather_api": True,
-        "weather_provider": "NASA POWER Daily API",
-        "weather_monitoring_requires_verified_coordinates": True,
+        "data_context_mode": "approved_local_datasets_only",
+        "external_weather_api": False,
+        "weather_provider": None,
         "dataset_directory": catalog["directory"],
         "dataset_files": catalog["total_files"],
+        "dataset_catalog_files": catalog["total_files"],
+        "dataset_catalog_status": (
+            "available_with_files" if catalog.get("total_files", 0) > 0
+            else "empty" if catalog.get("available")
+            else "missing"
+        ),
+        "dataset_catalog_note": (
+            "CSV/JSON catalogue is descriptive only; PlantVillage image bootstrap is handled separately."
+        ),
         "dataset_image_directory": str(DEFAULT_IMAGE_DATASET_DIR),
         "dataset_images_available": len(images),
-        "dataset_new_images_available": max(0, len(images) - processed_count),
+        "dataset_image_status": dataset_image_status,
+        "dataset_image_bootstrap": (
+            "available" if images
+            else "automatic_on_workflow_run" if model_ready
+            else "blocked_missing_model_artifacts"
+        ),
+        "dataset_new_images_available": (
+            max(0, len(images) - processed_count) if processed_count is not None else None
+        ),
         "dataset_processed_images": processed_count,
+        "model_artifacts": {
+            "ready": model_ready,
+            "runtime": model_runtime,
+            "class_names_available": class_names_valid,
+            "class_count": class_names_count,
+            "status": "ready" if model_ready else "pending_or_invalid",
+            "verification_scope": "non_empty_files_and_valid_class_mapping_only; inference_not_yet_executed",
+        },
+        "workflow_ready": bool(images and model_ready and database_connected),
+        "workflow_blockers": workflow_blockers,
+        "database_status": {
+            "connected": database_connected,
+            "backend": database_backend(),
+            "durable_across_service_restarts": database_backend() == "postgresql",
+        },
         "agents": ["vision", "reasoning", "treatment"],
         "shared_context": True,
         "monitoring_mode": "deferred",
         "monitoring_deferred": True,
+        "monitoring_agent_active": False,
         "manual_farmer_update_required": False,
         "evidence_metrics": _evidence_metrics(),
     }
-
-
-@app.get("/weather/power/daily", tags=["weather"])
-def weather_power_daily(
-    latitude: float = Query(..., ge=-90, le=90),
-    longitude: float = Query(..., ge=-180, le=180),
-    start: date | None = Query(default=None),
-    end: date | None = Query(default=None),
-):
-    """Return dated NASA POWER meteorological observations for a verified point."""
-    try:
-        return fetch_nasa_power_daily(latitude, longitude, start=start, end=end)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    except WeatherDataError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
 @app.get("/datasets", tags=["datasets"])
@@ -185,9 +227,17 @@ def workflow_run(limit: int = Query(default=5, ge=1, le=25), offset: int = Query
         raise HTTPException(status_code=409, detail="A dataset analysis is already running. Wait for it to finish.")
     try:
         payload = run_dataset_vision_batch(limit=limit, offset=offset)
-        payload["case_history"] = list_cases(100, 0)
+        database_connected = database_is_connected()
+        try:
+            payload["case_history"] = list_cases(100, 0) if database_connected else []
+        except Exception:
+            database_connected = False
+            payload["case_history"] = []
+        backend = database_backend()
         payload["database_status"] = {
-            "connected": True,
+            "connected": database_connected,
+            "backend": backend,
+            "durable_across_service_restarts": backend == "postgresql",
             "saved_cases_returned": len(payload["case_history"]),
         }
         payload["memory_status"] = memory_status()
@@ -200,89 +250,15 @@ def workflow_run(limit: int = Query(default=5, ge=1, le=25), offset: int = Query
 def diagnosis_history(limit: int = Query(default=100, ge=1, le=100), offset: int = Query(default=0, ge=0)):
     items = list_cases(limit + 1, offset)
     has_more = len(items) > limit
-    return {"items": items[:limit], "limit": limit, "offset": offset, "has_more": has_more}
+    return {"items": items[:limit], "limit": limit, "offset": offset, "has_more": has_more, "total": count_cases()}
 
 
 @app.post("/cases/{case_id}/feedback", tags=["history"])
-def submit_case_feedback(case_id: str, feedback: FarmerFeedback):
+def submit_case_feedback(case_id: str):
     raise HTTPException(
         status_code=410,
-        detail="Manual farmer updates are disabled in this phase. The Monitoring Agent will be implemented separately later.",
+        detail="Manual farmer updates are disabled in this phase. Automated monitoring is deferred.",
     )
-    case = get_case(case_id)
-    if case is None:
-        raise HTTPException(status_code=404, detail="Case not found.")
-    previous = list_case_feedback(case_id)
-    latest_feedback_date = max(
-        (item["observed_on"] for item in previous), default=None
-    )
-    if latest_feedback_date and feedback.observed_on.isoformat() <= latest_feedback_date:
-        raise HTTPException(status_code=422, detail="The new observation date must be later than every previous feedback date.")
-    report = case.get("report") or {}
-    diagnosis = report.get("diagnosis") or {}
-    if not diagnosis.get("crop") or not diagnosis.get("disease"):
-        raise HTTPException(status_code=409, detail="This case has no usable crop prediction for reassessment.")
-    baseline_date = (report.get("observation") or {}).get("observation_date") or str(case.get("created_at", ""))[:10]
-    if baseline_date and feedback.observed_on.isoformat() <= baseline_date:
-        raise HTTPException(status_code=422, detail="The update date must be later than the original crop report.")
-    saved_feedback = save_case_feedback(
-        case_id,
-        observed_on=feedback.observed_on.isoformat(),
-        reported_trend=feedback.reported_trend,
-        notes=feedback.notes,
-    )
-    follow_up = {
-        "observed_on": feedback.observed_on.isoformat(),
-        "reported_trend": feedback.reported_trend,
-        "notes": feedback.notes,
-    }
-    monitored = monitoring_agent({
-        "diagnosis": diagnosis,
-        "observation_date": report.get("observation", {}).get("observation_date"),
-        "follow_up": follow_up,
-    })
-    report["follow_up"] = {
-        **follow_up,
-        "source": "farmer_reported",
-        "interpretation": "Farmer-reported observation; not an automated image comparison.",
-    }
-    report["monitoring"] = {
-        "status": monitored.get("monitoring_status", monitored.get("status")),
-        "messages": monitored.get("messages", []),
-    }
-    if monitored.get("monitoring_status") == "reassessment_required":
-        reasoning = reasoning_agent({"diagnosis": diagnosis})
-        treatment = treatment_agent({
-            "diagnosis": diagnosis,
-            "evidence_status": reasoning.get("evidence_status"),
-            "retrieved_evidence": reasoning.get("retrieved_evidence", []),
-        })
-        report["reasoning"] = reasoning.get("reasoning_summary")
-        from crop_disease.services.reporting import build_case_report
-        safe_report = build_case_report({
-            "diagnosis": diagnosis,
-            "reasoning_summary": reasoning.get("reasoning_summary"),
-            "retrieved_evidence": reasoning.get("retrieved_evidence", []),
-            "treatment_plan": treatment.get("treatment_plan"),
-        })
-        report["evidence"] = safe_report["evidence"]
-        report["treatment"] = safe_report["treatment"]
-        report["feedback_reassessment"] = {
-            "reasoning_status": reasoning.get("status"),
-            "treatment_status": treatment.get("treatment_status", treatment.get("status")),
-            "message": "Worsening or uncertain feedback triggered one bounded evidence and treatment-safety recheck. Expert review is still required.",
-        }
-    report.setdefault("feedback_history", []).append(saved_feedback)
-    final_status = monitored.get("status", "follow_up_recorded")
-    update_case_report(case_id, report, final_status)
-    return {
-        "case_id": case_id,
-        "feedback": saved_feedback,
-        "monitoring": report["monitoring"],
-        "feedback_reassessment": report.get("feedback_reassessment"),
-        "feedback_history": list_case_feedback(case_id),
-    }
-
 
 @app.get("/cases/{case_id}", tags=["history"])
 def diagnosis_case(case_id: str):

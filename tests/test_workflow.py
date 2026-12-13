@@ -108,3 +108,30 @@ def test_dataset_batch_reports_no_more_images_when_all_sources_are_processed(tmp
     assert result["new_images_available"] == 0
     assert result["processed_images_available"] == 1
     assert "already have saved reports" in result["message"]
+
+
+
+def test_default_dataset_discovery_rejects_non_object_manifest(tmp_path, monkeypatch):
+    import crop_disease.workflow as workflow_module
+
+    (tmp_path / "dataset_manifest.json").write_text("[]", encoding="utf-8")
+    monkeypatch.setattr(workflow_module, "DEFAULT_IMAGE_DATASET_DIR", tmp_path)
+    assert discover_dataset_images() == []
+
+
+def test_dataset_batch_returns_clear_status_when_database_is_unavailable(tmp_path, monkeypatch):
+    import crop_disease.workflow as workflow_module
+
+    image = tmp_path / "leaf.jpg"
+    image.write_bytes(b"image")
+    monkeypatch.setattr(workflow_module, "discover_dataset_images", lambda root=None, limit=100000: [image])
+    monkeypatch.setattr(
+        workflow_module, "list_processed_dataset_sources",
+        lambda: (_ for _ in ()).throw(RuntimeError("database offline")),
+    )
+
+    result = workflow_module.run_dataset_vision_batch(root=tmp_path, limit=1)
+    assert result["status"] == "database_unavailable"
+    assert result["images_processed"] == 0
+    assert result["results"] == []
+    assert "could not be safely checked or saved" in result["message"]

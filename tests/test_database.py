@@ -1,4 +1,4 @@
-from crop_disease.services.database import get_case, list_cases, save_case
+from crop_disease.services.database import count_cases, get_case, list_cases, save_case
 
 
 def test_case_is_saved_and_retrievable(monkeypatch, tmp_path):
@@ -74,3 +74,27 @@ def test_processed_dataset_sources_are_detected_from_saved_reports(monkeypatch, 
         "context": {"dataset_source": str(image_path)},
     })
     assert os.path.normcase(os.path.abspath(str(image_path))) in list_processed_dataset_sources()
+
+
+def test_failed_dataset_attempt_is_not_marked_as_processed(monkeypatch, tmp_path):
+    import os
+    from crop_disease.services.database import list_processed_dataset_sources
+
+    monkeypatch.setenv("CROP_DISEASE_DB_PATH", str(tmp_path / "failed-dataset.sqlite3"))
+    image_path = tmp_path / "images" / "Tomato" / "leaf.jpg"
+    image_path.parent.mkdir(parents=True)
+    image_path.write_bytes(b"dataset-image")
+    save_case({
+        "status": "vision_model_not_configured",
+        "diagnosis": None,
+        "context": {"dataset_source": str(image_path)},
+    })
+    assert os.path.normcase(os.path.abspath(str(image_path))) not in list_processed_dataset_sources()
+
+
+def test_count_cases_is_independent_of_page_size(monkeypatch, tmp_path):
+    monkeypatch.setenv("CROP_DISEASE_DB_PATH", str(tmp_path / "count.sqlite3"))
+    for index in range(5):
+        save_case({"status": "saved", "diagnosis": {"crop": "Tomato", "disease": f"Disease {index}"}})
+    assert len(list_cases(limit=2, offset=0)) == 2
+    assert count_cases() == 5

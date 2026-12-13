@@ -126,7 +126,14 @@ def list_processed_dataset_sources() -> set[str]:
                 report = json.loads(report)
             except json.JSONDecodeError:
                 continue
-        context = report.get("context") if isinstance(report, dict) else None
+        if not isinstance(report, dict):
+            continue
+        # Failed model downloads/inference attempts must remain retryable after
+        # model artifacts or input files are repaired.
+        diagnosis = report.get("diagnosis")
+        if not isinstance(diagnosis, dict) or not diagnosis.get("crop") or not diagnosis.get("disease"):
+            continue
+        context = report.get("context")
         source = context.get("dataset_source") if isinstance(context, dict) else None
         if isinstance(source, str) and source.strip():
             processed.add(os.path.normcase(os.path.abspath(source.strip())))
@@ -307,6 +314,15 @@ def list_cases(limit: int = 50, offset: int = 0) -> list[dict[str, Any]]:
     return result
 
 
+
+def count_cases() -> int:
+    """Return the total number of saved reports independently of pagination."""
+    init_database()
+    with _connect() as connection:
+        row = connection.execute("SELECT COUNT(*) AS total FROM diagnosis_cases").fetchone()
+    return int(row["total"] if row else 0)
+
+
 def get_case(case_id: str) -> dict[str, Any] | None:
     init_database()
     placeholder = "%s" if _database_url() else "?"
@@ -324,3 +340,20 @@ def get_case(case_id: str) -> dict[str, Any] | None:
     result["observations"] = list_case_observations(case_id)
     result["feedback"] = list_case_feedback(case_id)
     return result
+
+
+def database_is_connected() -> bool:
+    """Return whether the configured database can initialize and answer a query."""
+    try:
+        init_database()
+        with _connect() as connection:
+            connection.execute("SELECT 1").fetchone()
+        return True
+    except Exception:
+        # Do not leak connection strings or provider errors through public API responses.
+        return False
+
+
+def database_backend() -> str:
+    """Return the configured storage type without exposing its connection details."""
+    return "postgresql" if _database_url() else "sqlite"

@@ -1,7 +1,7 @@
 {
   "registry_version": "1.0",
-  "last_reviewed": "2026-12-09",
-  "policy": "Strictly separate image datasets, context-only QA/knowledge cards, authoritative evidence documents, and weather/soil observations. Never merge without validated crop, geography, time and provenance keys. Treatment claims require reviewed, region-appropriate primary or official extension evidence. Weather observations remain separate from image labels and treatment evidence; joins require verified coordinates and dates. Weather-only context never confirms disease or authorizes treatment.",
+  "last_reviewed": "2026-12-13",
+  "policy": "The active prediction dataset is PlantVillage, which supplies the image labels used by the existing MobileNetV2 classifier. ICAR and CABI entries are agricultural evidence references for the reasoning and treatment-safety stages; they are not model-training datasets. No external weather API, weather feed, soil feed, context-only QA corpus, or unverified candidate dataset is used by the active prediction workflow.",
   "datasets": [
     {
       "id": "plantvillage",
@@ -28,112 +28,14 @@
       "time_series": false,
       "licence": "CC BY-SA 3.0 (dataset card)",
       "status": "used_for_existing_baseline",
-      "validation_note": "Existing project training/evaluation was performed on the PlantVillage color configuration. Reported test accuracy is 94.67% on its held-out split only; controlled-image performance is not field validation."
-    },
-    {
-      "id": "plantdoc",
-      "name": "PlantDoc standardized repository",
-      "publisher": "AI Agriculture Circuits and Systems community repository",
-      "url": "https://github.com/ai-agriculture-circuits-and-systems/plant_doc_detection",
-      "doi": null,
-      "role": [
-        "external_image_validation"
-      ],
-      "coverage": {
-        "reported_crops": 13,
-        "reported_classes": 29,
-        "reported_images": 2585
-      },
-      "modalities": [
-        "leaf_images",
-        "disease_labels",
-        "object_annotations"
-      ],
-      "soil": false,
-      "weather": false,
-      "time_series": false,
-      "licence": "CC BY 4.0 stated by repository; review upstream image rights and attribution",
-      "status": "candidate_data_download_and_mapping_review_required",
-      "validation_note": "Do not report external model metrics until the dataset files are present, class mappings are reviewed, and evaluation completes."
-    },
-    {
-      "id": "eth_wheat_timeseries",
-      "name": "High-Resolution Leaf Image Sequences with Geometric Alignment for Dynamic Trait Extraction",
-      "publisher": "ETH Zurich / Anderegg et al.",
-      "url": "https://doi.org/10.3929/ethz-b-000739194",
-      "doi": "10.3929/ethz-b-000739194",
-      "role": [
-        "wheat_disease_progression",
-        "monitoring_research"
-      ],
-      "coverage": {
-        "reported_crops": 1,
-        "crop": "wheat",
-        "reported_images": 12520,
-        "reported_time_series": 1032
-      },
-      "modalities": [
-        "leaf_images",
-        "aligned_symptom_masks",
-        "time_series",
-        "weather_metadata",
-        "treatment_metadata",
-        "phenology_metadata"
-      ],
-      "soil": false,
-      "weather": true,
-      "time_series": true,
-      "licence": "CC BY 4.0 (ETH dataset record)",
-      "status": "candidate_download_and_provenance_audit_required",
-      "validation_note": "Wheat-specific. Inspect official files and metadata; do not generalise its progression patterns to other crops."
-    },
-    {
-      "id": "zenodo_soil_weather_disease",
-      "name": "Soil-Weather Multivariate Crop Disease Dataset",
-      "publisher": "Zenodo record (publisher and authors to be confirmed from record metadata)",
-      "url": "https://doi.org/10.5281/zenodo.19885786",
-      "doi": "10.5281/zenodo.19885786",
-      "role": [
-        "tabular_disease_analysis_candidate",
-        "soil_weather_context_candidate"
-      ],
-      "coverage": {
-        "catalogue_reported_records": 250000,
-        "crop_count": null,
-        "disease_count": null
-      },
-      "modalities": [
-        "crop_and_disease_records_claimed",
-        "soil_fields_claimed",
-        "weather_fields_claimed"
-      ],
-      "soil": true,
-      "weather": true,
-      "time_series": null,
-      "licence": "CC BY 4.0 listed in catalogue; verify on record and files",
-      "status": "high_priority_candidate_unverified",
-      "validation_note": "Do not train on or present as trusted until actual downloadable files, author provenance, collection method, field definitions, label ground truth, dates, geography, missingness and licence are inspected."
-    },
-    {
-      "id": "india_data_gov",
-      "name": "Open Government Data Platform India",
-      "publisher": "Government of India",
-      "url": "https://data.gov.in/",
-      "doi": null,
-      "role": [
-        "india_crop_context",
-        "possible_disease_and_pest_records"
-      ],
-      "coverage": null,
-      "modalities": [
-        "varies_by_dataset"
-      ],
-      "soil": null,
-      "weather": null,
-      "time_series": null,
-      "licence": "Check each dataset's own terms",
-      "status": "source_portal_not_a_single_dataset",
-      "validation_note": "Select individual datasets only after reviewing metadata, publisher, update date, granularity and terms."
+      "validation_note": "The classifier was trained/evaluated on the PlantVillage color configuration from mohanty/PlantVillage. The runtime uses a small version-pinned PlantVillage-derived held-out sample from geraldmc/plantvillage-tiny for smoke testing only. Controlled-image performance is not field validation.",
+      "runtime_smoke_test_sample": {
+        "dataset": "geraldmc/plantvillage-tiny",
+        "revision": "v0.1.0",
+        "split": "test",
+        "purpose": "bounded runtime smoke-test sample only; not training or independent evaluation",
+        "model_class_match": "Only labels present in the deployed class_names.json are accepted"
+      }
     },
     {
       "id": "icar_guidance",
@@ -157,77 +59,6 @@
       "licence": "Check each publication/resource terms",
       "status": "knowledge_source_not_training_dataset",
       "validation_note": "Use for evidence-backed guidance and human review; do not scrape or republish material without checking reuse terms."
-    },
-    {
-      "id": "soil_health_card",
-      "name": "Soil Health Card portal",
-      "publisher": "Department of Agriculture and Farmers Welfare, Government of India",
-      "url": "https://soilhealth.dac.gov.in/",
-      "doi": null,
-      "role": [
-        "soil_context_source"
-      ],
-      "coverage": null,
-      "modalities": [
-        "soil_test_records_or_reports_subject_to_access"
-      ],
-      "soil": true,
-      "weather": false,
-      "time_series": null,
-      "licence": "Access and reuse permissions must be confirmed",
-      "status": "source_portal_access_and_data_rights_unverified",
-      "validation_note": "No private or restricted farmer-level records should be accessed or reused without authorisation."
-    },
-    {
-      "id": "imd",
-      "name": "India Meteorological Department",
-      "publisher": "India Meteorological Department, Government of India",
-      "url": "https://mausam.imd.gov.in/",
-      "doi": null,
-      "role": [
-        "official_weather_context"
-      ],
-      "coverage": null,
-      "modalities": [
-        "weather_observations_and_products"
-      ],
-      "soil": false,
-      "weather": true,
-      "time_series": true,
-      "licence": "Check product-specific access and reuse terms",
-      "status": "source_portal_data_product_selection_required",
-      "validation_note": "Weather records may only be matched to crop observations with defensible station/location and date/time alignment."
-    },
-    {
-      "id": "ixr_crop_disease_qa",
-      "name": "Crop Disease Q&A (IXR)",
-      "publisher": "IXR / Hugging Face dataset publisher",
-      "url": "https://huggingface.co/datasets/ixrbhii/crop-disease-qa",
-      "doi": null,
-      "role": [
-        "contextual_rag_candidate",
-        "symptom_and_management_qa"
-      ],
-      "coverage": {
-        "reported_crops": 42,
-        "reported_records": 9076,
-        "detailed_management_crops": 16,
-        "symptom_only_crops": 26
-      },
-      "modalities": [
-        "crop",
-        "disease",
-        "growth_stage",
-        "symptom_qa",
-        "management_qa",
-        "pest_qa"
-      ],
-      "soil": false,
-      "weather": false,
-      "time_series": false,
-      "licence": "CC BY 4.0 (dataset card; attribution required)",
-      "status": "loaded_context_only_source_documents_not_included",
-      "validation_note": "Loaded on demand as a separate context-only retrieval pool. Dataset card reports 9,076 QA records across 42 crops: 8,844 authored from published extension material and 232 symptom-only records. Original source documents are not bundled. Do not treat these answers as authoritative treatment evidence; independently corroborate any management claim with current official regional guidance. 26 crops have symptom descriptions only."
     },
     {
       "id": "cabi_plantwiseplus",
@@ -258,125 +89,6 @@
       "licence": "Access is free; reuse, bulk download and redistribution rights must be checked per content item",
       "status": "authoritative_retrieval_source_manual_ingestion_and_rights_review_required",
       "validation_note": "CABI PMDG API requires an API key and access is scoped by entitlement. Use only individually accessible and rights-reviewed factsheets unless authorised API access is configured; do not assume open bulk download."
-    },
-    {
-      "id": "icar_iasri_rice_maize_images",
-      "name": "ICAR Crop Disease and Insect-pest Image Dataset for Rice and Maize",
-      "publisher": "ICAR-IASRI / Government of India",
-      "url": "https://aikosh.indiaai.gov.in/home/datasets/details/crop_disease_and_insect_pest_image_dataset_for_rice_and_maize.html",
-      "doi": null,
-      "role": [
-        "india_field_image_vision_validation"
-      ],
-      "coverage": {
-        "reported_crops": 2,
-        "crops": [
-          "Rice",
-          "Maize"
-        ]
-      },
-      "modalities": [
-        "field_images",
-        "disease_labels",
-        "pest_labels",
-        "growth_stage"
-      ],
-      "soil": false,
-      "weather": false,
-      "time_series": false,
-      "licence": "ICAR Data Use License; read full terms before use",
-      "status": "official_dataset_download_and_file_validation_required",
-      "validation_note": "Vision lane only. The portal describes real-field expert-annotated rice and maize images under ICAR Data Use License. Do not use this image dataset as textual treatment evidence. Inspect archive and licence before integration."
-    },
-    {
-      "id": "plant_expert_vqa",
-      "name": "PlantExpertVQA",
-      "publisher": "SyedNazmusSakib et al. / Nature Scientific Data and Hugging Face",
-      "url": "https://huggingface.co/datasets/SyedNazmusSakib/PlantExpertVQA",
-      "doi": "10.57967/hf/9145",
-      "role": [
-        "separate_context_only",
-        "vision_language_evaluation",
-        "disease_knowledge_cards"
-      ],
-      "coverage": {
-        "reported_crops": 38,
-        "reported_disease_conditions": 89,
-        "reported_images": 150841,
-        "reported_qa_pairs": 765186,
-        "knowledge_base_cards": 203
-      },
-      "modalities": [
-        "leaf_images",
-        "question_answer_pairs",
-        "severity_labels",
-        "symptoms",
-        "pathogen_taxonomy",
-        "transmission",
-        "environmental_risk_factors",
-        "management_strategies",
-        "image_provenance"
-      ],
-      "soil": false,
-      "weather": false,
-      "time_series": false,
-      "licence": "CC BY 4.0",
-      "status": "separate_context_loader_only_not_evidence",
-      "validation_note": "Never merge with image labels, official evidence records, or treatment approvals. The cards are context only; they are not independent field observations and do not authorize treatment."
-    },
-    {
-      "id": "nasa_power_daily_weather",
-      "name": "NASA POWER Daily Meteorological Data",
-      "publisher": "NASA Langley Research Center",
-      "url": "https://power.larc.nasa.gov/docs/services/api/temporal/daily/",
-      "doi": null,
-      "role": [
-        "weather_context",
-        "crop_disease_monitoring"
-      ],
-      "coverage": {
-        "global": true,
-        "temporal_start": "1981-01-01",
-        "temporal_end": "near_real_time"
-      },
-      "modalities": [
-        "daily_temperature",
-        "relative_humidity",
-        "precipitation",
-        "wind_speed"
-      ],
-      "soil": false,
-      "weather": true,
-      "time_series": true,
-      "licence": "No access restrictions; cite NASA POWER and check current project terms",
-      "status": "integrated_api_source",
-      "validation_note": "Daily gridded meteorological context. Typical meteorological latency is 2–3 days. Requires verified coordinates and date alignment; not a field-station observation, disease diagnosis, or treatment authorization."
-    },
-    {
-      "id": "imd_winds_weather",
-      "name": "IMD / WINDS Weather Network",
-      "publisher": "India Meteorological Department / PMFBY, Government of India",
-      "url": "https://pmfby.gov.in/winds/",
-      "doi": null,
-      "role": [
-        "india_weather_context",
-        "future_station_observation_validation"
-      ],
-      "coverage": {
-        "country": "India"
-      },
-      "modalities": [
-        "temperature",
-        "rainfall",
-        "wind",
-        "relative_humidity"
-      ],
-      "soil": false,
-      "weather": true,
-      "time_series": true,
-      "licence": "Product-specific access and reuse terms must be confirmed",
-      "status": "official_source_access_integration_pending",
-      "validation_note": "Official Indian weather network. Station-level API access and reuse permissions must be confirmed before enabling ingestion; this release does not claim live WINDS data."
     }
   ]
 }

@@ -65,22 +65,74 @@ workflow = build_workflow()
 
 
 def discover_dataset_images(root: str | Path | None = None, limit: int = 100000) -> list[Path]:
-    """Discover images already present in a dataset folder; never accept uploads."""
-    directory = Path(root) if root else DEFAULT_IMAGE_DATASET_DIR
+    """Discover only manifest-approved PlantVillage images in the production folder.
+
+    Explicit roots remain available to isolated tests and offline evaluation.
+    The production directory requires a provenance manifest produced by the
+    approved PlantVillage bootstrapper; loose files are never auto-predicted.
+    """
+    directory = Path(root) if root is not None else DEFAULT_IMAGE_DATASET_DIR
     if limit < 1:
         raise ValueError("limit must be positive")
     if not directory.exists():
         return []
+
+    approved_paths: set[Path] | None = None
+    approved_classes: set[str] | None = None
+    if root is None:
+        manifest_path = directory / "dataset_manifest.json"
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return []
+        if (
+            not isinstance(manifest, dict)
+            or manifest.get("dataset") != "geraldmc/plantvillage-tiny"
+            or manifest.get("revision") != "v0.1.0"
+            or manifest.get("source_split") != "test metadata field; only held-out rows are selected"
+            or manifest.get("use") != "research_prototype_smoke_test_only_not_independent_accuracy_validation"
+        ):
+            return []
+        raw_files = manifest.get("selected_files")
+        raw_classes = manifest.get("class_names_matched")
+        if not isinstance(raw_files, list) or not raw_files or not isinstance(raw_classes, list):
+            return []
+        try:
+            approved_paths = set()
+            for raw_path in raw_files:
+                candidate = Path(raw_path).resolve()
+                candidate.relative_to(directory.resolve())
+                if not candidate.is_file():
+                    return []
+                approved_paths.add(candidate)
+        except (OSError, ValueError, TypeError):
+            return []
+        approved_classes = {str(item).casefold() for item in raw_classes if isinstance(item, str)}
+        if not approved_paths or not approved_classes:
+            return []
+
     # First balance by crop, then by disease/health class within each crop.
-    # PlantVillage folder names use Crop___Disease; unlabelled files share
-    # one fallback group and are never mistaken for a known crop.
+    # Every production image must also be explicitly listed in the manifest.
     by_crop: dict[str, dict[str, list[Path]]] = {}
     for path in directory.rglob("*"):
         if not path.is_file() or path.suffix.lower() not in IMAGE_EXTENSIONS:
             continue
+        resolved = path.resolve()
+        if approved_paths is not None and resolved not in approved_paths:
+            continue
         relative = path.relative_to(directory)
-        label = relative.parts[0] if len(relative.parts) > 1 else "__unlabelled__"
-        crop = label.split("___", 1)[0].casefold() if "___" in label else "__unlabelled__"
+        if approved_paths is None:
+            # Explicit roots are used for isolated tests and offline research;
+            # preserve generic discovery there, but never in production.
+            label = relative.parts[0] if len(relative.parts) > 1 else "__unlabelled__"
+            crop = label.split("___", 1)[0].casefold() if "___" in label else "__unlabelled__"
+        else:
+            if len(relative.parts) != 2:
+                continue
+            label = relative.parts[0]
+            if "___" not in label or label.casefold() not in approved_classes:
+                continue
+            crop = label.split("___", 1)[0].casefold()
         by_crop.setdefault(crop, {}).setdefault(label.casefold(), []).append(path)
 
     for class_groups in by_crop.values():
@@ -128,14 +180,27 @@ def run_dataset_vision_batch(root: str | Path | None = None, limit: int = MAX_DA
             except (OSError, json.JSONDecodeError):
                 manifest = {}
             if (
-                manifest.get("dataset") == "geraldmc/plantvillage-tiny"
+                isinstance(manifest, dict)
+                and manifest.get("dataset") == "geraldmc/plantvillage-tiny"
                 and manifest.get("sampling") != "crop-round-robin-v2; one per crop family before additional classes within a crop"
             ):
                 for generated_image in DEFAULT_IMAGE_DATASET_DIR.rglob("pv_test_*.jpg"):
                     generated_image.unlink(missing_ok=True)
                 manifest_path.unlink(missing_ok=True)
     discovered_images = discover_dataset_images(root)
-    processed_sources = list_processed_dataset_sources()
+    try:
+        processed_sources = list_processed_dataset_sources()
+    except Exception:
+        return {
+            "status": "database_unavailable",
+            "dataset_directory": str(DEFAULT_IMAGE_DATASET_DIR if root is None else root),
+            "images_processed": 0,
+            "limit": limit,
+            "offset": offset,
+            "total_images_available": len(discovered_images),
+            "message": "The case-history database is unavailable. No images were processed because reports could not be safely checked or saved. Restore database connectivity and retry.",
+            "results": [],
+        }
     indexed_unprocessed = [
         (index, path) for index, path in enumerate(discovered_images)
         if index >= offset
