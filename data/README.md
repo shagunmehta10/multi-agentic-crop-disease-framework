@@ -1,25 +1,19 @@
-# Dataset storage and automated ingestion
+# Runtime data storage
 
-Raw and exported datasets belong under this directory and should not be committed to Git.
+Large datasets, exported images, model artifacts, and database files are runtime assets. Do not commit them to Git.
 
-## Automated tabular datasets
+## Active prediction images
 
-Place approved CSV or JSON files in:
+The production Vision Agent reads only images listed in `data/image_datasets/dataset_manifest.json`. The manifest must identify the approved PlantVillage-derived dataset revision, held-out test split, exact model class names, and selected image paths.
 
-```text
-data/datasets/
-```
+Images placed in the directory without a valid manifest are ignored. Images in unknown class folders or not listed by the manifest are never passed to the prediction model.
 
-The backend scanner reads up to 200 files and inspects up to 250,000 records per file. It recognises common aliases for crop, disease, date, location, weather and soil columns. It reports detected fields and descriptive counts.
+The API provisions a small held-out smoke-test sample when the directory is empty and matching model artifacts are available. The sample is not an independent accuracy evaluation.
 
-The registry file `data/datasets/registry.json` is metadata only and is excluded from the data-file scan. It lists candidate sources, roles, licences and verification status.
+## Agricultural evidence
 
-## Important limitations
+Reviewed, traceable agricultural source records live in `data/knowledge_base/agricultural_guidance.json`. ICAR and CABI are evidence publishers, not prediction datasets. Every treatment decision remains subject to exact crop/disease matching and the independent safety gate.
 
-- The scanner does not download datasets automatically.
-- It does not create missing weather or soil values.
-- It does not join separate sources by crop name alone.
-- It does not train a model or produce a validated disease forecast.
-- Files must be reviewed for licence, provenance, schema and label quality before use.
+## Not used for prediction
 
-See [dataset-sources.md](../docs/dataset-sources.md) and the project [README](../README.md) for source links and the acceptance checklist.
+CSV/JSON catalog scanning is descriptive only. Weather feeds, soil records, PlantDoc, ETH wheat sequences, PlantExpertVQA and IXR Crop Disease Q&A are not inputs to the current prediction workflow.
