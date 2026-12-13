@@ -289,13 +289,11 @@ def diagnosis_case_image(case_id: str):
     try:
         dataset_root = DEFAULT_IMAGE_DATASET_DIR.resolve()
         image_path = Path(source).resolve()
-        relative_path = image_path.relative_to(dataset_root)
-        filename = image_path.name
-        if not (
-            len(relative_path.parts) == 2 and "___" in relative_path.parts[0]
-            and filename.startswith("pv_test_") and filename.endswith(".jpg")
-            and filename[8:-4].isdigit()
-        ):
+        try:
+            relative_path = image_path.relative_to(dataset_root)
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail="The sample image is outside the approved dataset.") from exc
+        if len(relative_path.parts) != 2 or "___" not in relative_path.parts[0]:
             raise HTTPException(status_code=404, detail="The sample image is not in the approved dataset.")
 
         allowed_paths = {Path(path).resolve(strict=True) for path in discover_dataset_images()}
