@@ -86,7 +86,8 @@ def discover_dataset_images(root: str | Path | None = None, limit: int = 100000)
         except (OSError, json.JSONDecodeError):
             return []
         if (
-            manifest.get("dataset") != "geraldmc/plantvillage-tiny"
+            not isinstance(manifest, dict)
+            or manifest.get("dataset") != "geraldmc/plantvillage-tiny"
             or manifest.get("revision") != "v0.1.0"
             or manifest.get("source_split") != "test metadata field; only held-out rows are selected"
             or manifest.get("use") != "research_prototype_smoke_test_only_not_independent_accuracy_validation"
@@ -179,14 +180,27 @@ def run_dataset_vision_batch(root: str | Path | None = None, limit: int = MAX_DA
             except (OSError, json.JSONDecodeError):
                 manifest = {}
             if (
-                manifest.get("dataset") == "geraldmc/plantvillage-tiny"
+                isinstance(manifest, dict)
+                and manifest.get("dataset") == "geraldmc/plantvillage-tiny"
                 and manifest.get("sampling") != "crop-round-robin-v2; one per crop family before additional classes within a crop"
             ):
                 for generated_image in DEFAULT_IMAGE_DATASET_DIR.rglob("pv_test_*.jpg"):
                     generated_image.unlink(missing_ok=True)
                 manifest_path.unlink(missing_ok=True)
     discovered_images = discover_dataset_images(root)
-    processed_sources = list_processed_dataset_sources()
+    try:
+        processed_sources = list_processed_dataset_sources()
+    except Exception:
+        return {
+            "status": "database_unavailable",
+            "dataset_directory": str(DEFAULT_IMAGE_DATASET_DIR if root is None else root),
+            "images_processed": 0,
+            "limit": limit,
+            "offset": offset,
+            "total_images_available": len(discovered_images),
+            "message": "The case-history database is unavailable. No images were processed because reports could not be safely checked or saved. Restore database connectivity and retry.",
+            "results": [],
+        }
     indexed_unprocessed = [
         (index, path) for index, path in enumerate(discovered_images)
         if index >= offset
