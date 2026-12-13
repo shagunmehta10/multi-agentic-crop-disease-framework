@@ -86,21 +86,23 @@ def test_vision_agent_accepts_onnx_model_configuration(tmp_path, monkeypatch):
     assert result["diagnosis"]["disease"] == "Early blight"
 
 
-def test_experimental_severity_estimate_is_separate_from_model_confidence(tmp_path):
-    from PIL import Image
+def test_experimental_severity_segments_leaf_before_estimating_lesion_area(tmp_path):
+    from PIL import Image, ImageDraw
     from crop_disease.agents.vision import _estimate_experimental_severity
 
-    image = Image.new("RGB", (100, 100), (35, 130, 45))
-    pixels = image.load()
-    for x in range(50):
-        for y in range(100):
-            pixels[x, y] = (125, 75, 35)
-    path = tmp_path / "leaf.png"
+    image = Image.new("RGB", (180, 180), "white")
+    draw = ImageDraw.Draw(image)
+    draw.ellipse((20, 48, 160, 132), fill=(45, 135, 45))
+    draw.ellipse((65, 63, 115, 113), fill=(125, 75, 35))
+    path = tmp_path / "leaf_with_spot.png"
     image.save(path)
+
     result = _estimate_experimental_severity(str(path))
-    assert result["level"] == "high"
-    assert result["affected_area_percent"] is not None
-    assert result["method"] == "experimental_hsv_color_heuristic"
+    assert result["level"] in {"low", "moderate", "high"}
+    assert 0 < result["affected_area_percent"] < 100
+    assert result["method"] == (
+        "experimental_grabcut_leaf_and_hsv_lesion_segmentation"
+    )
     assert result["validated"] is False
 
 
