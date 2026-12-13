@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from crop_disease import __version__
 from crop_disease.services.database import (
-    count_cases, get_case, list_cases, list_processed_dataset_sources,
+    count_cases, database_is_connected, get_case, list_cases, list_processed_dataset_sources,
 )
 from crop_disease.services.runtime_memory import memory_status
 from crop_disease.services.dataset_catalog import inspect_dataset_directory, analyse_datasets
@@ -152,9 +152,14 @@ def workflow_run(limit: int = Query(default=5, ge=1, le=25), offset: int = Query
         raise HTTPException(status_code=409, detail="A dataset analysis is already running. Wait for it to finish.")
     try:
         payload = run_dataset_vision_batch(limit=limit, offset=offset)
-        payload["case_history"] = list_cases(100, 0)
+        database_connected = database_is_connected()
+        try:
+            payload["case_history"] = list_cases(100, 0) if database_connected else []
+        except Exception:
+            database_connected = False
+            payload["case_history"] = []
         payload["database_status"] = {
-            "connected": True,
+            "connected": database_connected,
             "saved_cases_returned": len(payload["case_history"]),
         }
         payload["memory_status"] = memory_status()
