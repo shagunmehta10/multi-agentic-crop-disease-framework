@@ -33,9 +33,9 @@ ICAR and CABI are retained as **agricultural evidence references**, not predicti
 
 The following candidates are intentionally excluded from the active pipeline: PlantDoc, ETH wheat time-series, the unverified Zenodo soil/weather candidate, government data portals that do not identify a specific dataset, PlantExpertVQA, IXR Crop Disease Q&A, ICAR rice/maize images not mapped to the current classifier, and weather/soil feeds. They can be reconsidered only after a separate validation and integration review.
 
-## Add datasets for automated analysis
+## Optional descriptive tabular catalogue (not used for prediction)
 
-Put approved tabular CSV or JSON files under `data/datasets/` on the backend. Do not put raw datasets in Git. The scanner currently recognises common column names for:
+Optional CSV/JSON files may be placed under `data/datasets/` for descriptive catalogue reports only. They are not model inputs and do not affect image predictions. Do not put raw datasets in Git. The scanner recognises common column names for:
 
 - Crop and disease labels
 - Observation date and location
@@ -44,7 +44,7 @@ Put approved tabular CSV or JSON files under `data/datasets/` on the backend. Do
 
 The CSV/JSON scanner is a separate descriptive catalogue only; it does not train the classifier, select a prediction model, or feed weather/soil values into disease prediction. It does not automatically combine separate datasets.
 
-Set `CROP_DISEASE_DATASET_DIR` if the dataset directory is outside the default `data/datasets` path.
+Set `CROP_DISEASE_DATASET_DIR` only if the descriptive catalogue directory is outside the default `data/datasets` path.
 
 
 ### Dataset separation and evidence policy
@@ -56,13 +56,13 @@ No external weather API, context-only QA dataset, or unverified candidate datase
 
 ### Bootstrap the prediction images
 
-Install the project requirements, then run the existing PlantVillage exporter and copy a small labelled test sample into the backend image directory:
+Install the project requirements and configure the matching model artifacts. Then run the same version-pinned PlantVillage-derived smoke-test bootstrap used by the API:
 
 ```powershell
 python scripts/bootstrap_public_datasets.py --include-plantvillage-images --image-limit 24
 ```
 
-The sample is taken from the official color test split. The Vision Agent still requires the matching trained ONNX/Keras model and `class_names.json`. Dataset files and model artifacts are not committed to Git. Configure durable artifact storage for production; Render Free instances have ephemeral local filesystems.
+The sample is taken only from the pinned `geraldmc/plantvillage-tiny` held-out test split and is filtered against the deployed model's exact `class_names.json`. Its manifest records dataset revision, split, class labels and approved file paths. It is for runtime smoke testing only, not independent model evaluation. The model itself was trained on the PlantVillage color configuration from `mohanty/PlantVillage`. Dataset files and model artifacts are not committed to Git; the Render Free filesystem is ephemeral, so the service may need to provision the small sample and model artifacts again after a restart.
 
 ## API
 
@@ -124,11 +124,11 @@ The repository retains the PlantVillage MobileNetV2 experiment and ETH wheat man
 Project source code: MIT. Dataset terms and licences remain separate.
 
 
-## Deployment status (8 December 2026)
+## Deployment status (13 December 2026)
 
 - Dashboard: https://agromultiagent.vercel.app
 - API: https://agromultiagent.onrender.com
 - API health endpoint: https://agromultiagent.onrender.com/health
 - API documentation: https://agromultiagent.onrender.com/docs
-- The current `main` commit is deployed to Vercel and Render. GitHub Actions Python tests passed for commit `a1af598e3210fe65416c9a065a579bf8aa3e631b`.
-- This is a live research prototype, not a completed field-ready diagnostic service. The repository currently has class labels and evaluation metadata but no trained `.keras` or `.onnx` weights. The backend image dataset directory has no image files, and external evaluation datasets are intentionally excluded from the active prediction pipeline. Therefore, the three-agent pipeline is deployed, but real image inference and full evidence-backed field evaluation remain blocked until those artifacts are supplied and verified.
+- The live Vercel/Render deployment still uses `main`. Dataset-only backend and dashboard fixes are being reviewed in PR #3 and have not been merged or deployed.
+- This is a live research prototype, not a completed field-ready diagnostic service. Model weights and runtime images are not committed to Git; the deployed service must retrieve its matching model artifacts and provision a manifest-approved smoke-test sample. External evaluation datasets are intentionally excluded from active prediction. The three-agent pipeline must not be described as field-validated.
