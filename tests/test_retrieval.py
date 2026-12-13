@@ -133,3 +133,27 @@ def test_extension_evidence_records_are_exact_and_non_authorizing():
         if (item.get("crop"), item.get("disease")) in expected:
             assert item["review_status"] == "official_extension_reference_checked_full_text_review_pending"
             assert item["treatment_authorization"] is False
+
+
+def test_chroma_missing_dependencies_fall_back_to_tfidf(monkeypatch):
+    from crop_disease.services import retrieval
+
+    source = {
+        "id": "tomato-early-blight",
+        "title": "Tomato early blight guidance",
+        "publisher": "Agricultural Extension",
+        "url": "https://example.org/tomato-early-blight",
+        "scope": "crop_disease",
+        "crop": "Tomato",
+        "disease": "Early blight",
+        "review_status": "reviewed_full_text",
+    }
+    monkeypatch.setenv("CROP_DISEASE_RETRIEVAL_BACKEND", "chroma")
+    monkeypatch.setattr(
+        retrieval, "_retrieve_chroma",
+        lambda *_args: (_ for _ in ()).throw(ImportError("optional dependency missing")),
+    )
+    results = retrieval.retrieve_evidence("Tomato", "Early blight", documents=[source])
+    assert results
+    assert results[0]["id"] == "tomato-early-blight"
+    assert results[0]["retrieval_method"] == "tfidf_cosine_fallback_chroma_unavailable"
