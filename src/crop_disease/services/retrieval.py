@@ -177,7 +177,7 @@ def retrieve_evidence(
         {
             **document,
             "retrieval_score": round(score, 6),
-            "retrieval_method": "tfidf_cosine_fallback_chroma_unavailable" if chroma_fallback and method == "tfidf_cosine" else method,
+            "retrieval_method": (f"{method}_chroma_unavailable" if chroma_fallback else method),
         }
         for score, _, document in ranked[:top_k]
     ]
